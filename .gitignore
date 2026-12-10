@@ -104,6 +104,7 @@ celerybeat.pid
 # Environments
 .env
 .venv
+.venv-vllm
 env/
 venv/
 ENV/
@@ -146,3 +147,6 @@ experiments/labflow_report/
 .claude/worktrees/
 .claude/devflow/
 .claude/labflow/
+
+# local MLflow stores that tests and runs without a tracking server leave
+mlruns/

@@ -30,6 +30,7 @@ EXPERIMENTS = next(p for p in Path(__file__).resolve().parents if p.name == "exp
 TOOLS = EXPERIMENTS / "tools"
 sys.path.insert(0, str(TOOLS if (TOOLS / "create_assets.py").is_file() else EXPERIMENTS))
 
+from analysis_helpers import dataset_fields_rows, dataset_statistics_rows, dataset_summary_rows, entity_chars  # noqa: E402
 from create_assets import FULL_WIDTH, ONE_COLUMN, Claim, save_figure  # noqa: E402
 from table_rules import check_table  # noqa: E402
 
@@ -207,72 +208,6 @@ def load_test_set(dataset: str, run_id: str) -> list:
     """Load one of the first author's test sets."""
     with open(RAW_DIR / f"{dataset}-test-sets" / f"{run_id}.json", "r", encoding="utf8") as f:
         return json.load(f)
-
-
-def entity_chars(example: dict, span: list) -> int:
-    """The length in characters of a gold span, its tokens joined by spaces."""
-    return len(" ".join(example["tokenized_text"][span[0]:span[1] + 1]))
-
-
-def original_statistics_rows(dataset: str) -> list:
-    """Per-language (Synthetic PII) or per-label (CoNLL-2003) counts of an original test set."""
-    examples = load_test_set(dataset, "original")
-    rows = []
-    if dataset == "synthetic-pii":
-        for language in sorted({e["language"] for e in examples}):
-            subset = [e for e in examples if e["language"] == language]
-            spans = [(e, s) for e in subset for s in e["ner"]]
-            rows.append({
-                "language": language,
-                "sentences": len(subset),
-                "entities": len(spans),
-                "labels": len({s[2] for _, s in spans}),
-                "mean_entity_chars": sum(entity_chars(e, s) for e, s in spans) / len(spans),
-                "mean_sentence_tokens": sum(len(e["tokenized_text"]) for e in subset) / len(subset),
-            })
-        return sorted(rows, key=lambda row: -row["sentences"])
-
-    for label in sorted({s[2] for e in examples for s in e["ner"]}):
-        spans = [(e, s) for e in examples for s in e["ner"] if s[2] == label]
-        rows.append({
-            "label": label,
-            "entities": len(spans),
-            "sentences": len({id(e) for e, _ in spans}),
-            "mean_entity_chars": sum(entity_chars(e, s) for e, s in spans) / len(spans),
-        })
-    return sorted(rows, key=lambda row: -row["entities"])
-
-
-def original_summary_rows(dataset: str) -> list:
-    """The size of an original test set: sentences, its main grouping and entities."""
-    examples = load_test_set(dataset, "original")
-    grouping = (
-        ("languages", len({e["language"] for e in examples}), "")
-        if dataset == "synthetic-pii"
-        else ("labels", len({s[2] for e in examples for s in e["ner"]}), "")
-    )
-    return [
-        {"statistic": "sentences", "value": len(examples), "note": "each substituted set holds the same sentences"},
-        {"statistic": grouping[0], "value": grouping[1], "note": grouping[2]},
-        {"statistic": "entities", "value": sum(len(e["ner"]) for e in examples), "note": "gold spans"},
-        {"statistic": "distinct labels", "value": len({s[2] for e in examples for s in e["ner"]}), "note": ""},
-    ]
-
-
-def original_fields_rows(dataset: str) -> list:
-    """The fields of one sentence of an original test set."""
-    examples = load_test_set(dataset, "original")
-    rows = [
-        {"field": "text", "type": "text", "distinct": None, "values": ""},
-        {"field": "tokenized_text", "type": "text", "distinct": None, "values": ""},
-        {"field": "ner", "type": "text", "distinct": None, "values": ""},
-    ]
-    for field in ["language", "domain"]:
-        if field in examples[0]:
-            counts = Counter(e[field] for e in examples)
-            rows.append({"field": field, "type": "categorical", "distinct": len(counts),
-                         "values": "; ".join(value for value, _ in counts.most_common(5))})
-    return rows
 
 
 def substituted_statistics_rows(runs: list) -> list:
@@ -904,9 +839,10 @@ def main():
 
     # describe the test sets the runs consume
     for dataset in DATASETS:
-        save_table(original_statistics_rows(dataset), f"dataset-{dataset}-statistics")
-        save_table(original_summary_rows(dataset), f"dataset-{dataset}-summary")
-        save_table(original_fields_rows(dataset), f"dataset-{dataset}-fields")
+        examples = load_test_set(dataset, "original")
+        save_table(dataset_statistics_rows(examples, dataset), f"dataset-{dataset}-statistics")
+        save_table(dataset_summary_rows(examples, dataset), f"dataset-{dataset}-summary")
+        save_table(dataset_fields_rows(examples), f"dataset-{dataset}-fields")
     save_table(substituted_statistics_rows(runs), "dataset-substituted-test-sets-statistics")
 
     # write the pairs tested, fixed before the runs (D1)

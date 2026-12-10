@@ -319,37 +319,108 @@ def bootstrap_f1(counts: np.ndarray, n: int = 1000, seed: int = 0) -> Tuple[floa
     return float(_f1_from_counts(counts)), float(interval.low), float(interval.high)
 
 
+def _counts_by_seed(counts_a: np.ndarray, counts_b: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+    """Both models' counts as (seeds, sentences, 3), a single set taken as one seed."""
+    counts_a = counts_a if counts_a.ndim == 3 else counts_a[None]
+    counts_b = counts_b if counts_b.ndim == 3 else counts_b[None]
+    if counts_a.shape[1:] != counts_b.shape[1:]:
+        raise ValueError(f"count arrays differ in sentences: {counts_a.shape[1:]} != {counts_b.shape[1:]}")
+    return counts_a, counts_b
+
+
+def _seed_averaged_f1(counts_by_seed: np.ndarray) -> float:
+    """F1 of each seed on all sentences, averaged over seeds."""
+    return float(_f1_from_counts(counts_by_seed).mean())
+
+
 def paired_bootstrap(
-    counts_a: np.ndarray, counts_b: np.ndarray, n: int = 1000, seed: int = 0
+    counts_a: np.ndarray, counts_b: np.ndarray, n: int = 1000, seed: int = 0, level: float = 0.95
 ) -> Tuple[float, float, float]:
-    """The F1 difference of two models with its paired percentile bootstrap 95% interval.
+    """The seed-averaged F1 difference of two models with its paired percentile sentence interval.
 
     Both models are scored on the same resampled sentences, so the interval is paired.
+    A resampled sentence keeps every seed's counts, and each resample's F1 is averaged
+    over seeds; with one seed this is the plain paired sentence bootstrap.
 
     Args:
-        counts_a: Model a's per-sentence (tp, fp, fn), shape (sentences, 3).
-        counts_b: Model b's counts on the same sentences, in the same order.
+        counts_a: Model a's per-sentence (tp, fp, fn), shape (sentences, 3) or (seeds, sentences, 3).
+        counts_b: Model b's counts on the same sentences, in the same order; its seeds may differ in number.
         n: The number of resamples.
         seed: The resampling seed.
+        level: The interval's confidence level.
 
     Returns:
-        F1 of a minus F1 of b on all sentences, and the interval's low and high ends.
+        Seed-averaged F1 of a minus that of b on all sentences, and the interval's low and high ends.
 
     Raises:
         ValueError: If the two count arrays cover different numbers of sentences.
     """
-    if counts_a.shape != counts_b.shape:
-        raise ValueError(f"count arrays differ in shape: {counts_a.shape} != {counts_b.shape}")
+    counts_a, counts_b = _counts_by_seed(counts_a, counts_b)
 
     def statistic(index, axis=-1):
-        return _f1_from_counts(counts_a[index]) - _f1_from_counts(counts_b[index])
+        return _f1_from_counts(counts_a[:, index]).mean(axis=0) - _f1_from_counts(counts_b[:, index]).mean(axis=0)
 
     result = stats.bootstrap(
-        (np.arange(len(counts_a)),), statistic, n_resamples=n, method="percentile", batch=RESAMPLE_BATCH, rng=seed
+        (np.arange(counts_a.shape[1]),),
+        statistic,
+        n_resamples=n,
+        confidence_level=level,
+        method="percentile",
+        batch=RESAMPLE_BATCH,
+        rng=seed,
     )
     interval = result.confidence_interval
-    difference = _f1_from_counts(counts_a) - _f1_from_counts(counts_b)
-    return float(difference), float(interval.low), float(interval.high)
+    difference = _seed_averaged_f1(counts_a) - _seed_averaged_f1(counts_b)
+    return difference, float(interval.low), float(interval.high)
+
+
+def two_level_bootstrap(
+    counts_by_seed_a: np.ndarray, counts_by_seed_b: np.ndarray, n: int = 1000, seed: int = 0, level: float = 0.95
+) -> Tuple[float, float, float]:
+    """The seed-averaged F1 difference of two models with a percentile interval over seeds, then sentences.
+
+    Each resample draws each model's seeds with replacement, independently, since a
+    seed pairs no generation across models; then one draw of sentences with
+    replacement, shared by both models. Its statistic is the F1 difference averaged
+    over the drawn seeds.
+
+    Args:
+        counts_by_seed_a: Model a's per-sentence (tp, fp, fn) per seed, shape (seeds, sentences, 3).
+        counts_by_seed_b: Model b's counts on the same sentences; its seeds may differ in number.
+        n: The number of resamples.
+        seed: The resampling seed.
+        level: The interval's confidence level.
+
+    Returns:
+        Seed-averaged F1 of a minus that of b on all sentences, and the interval's low and high ends.
+
+    Raises:
+        ValueError: If the two count arrays cover different numbers of sentences.
+    """
+    counts_by_seed_a, counts_by_seed_b = _counts_by_seed(counts_by_seed_a, counts_by_seed_b)
+    sentences = counts_by_seed_a.shape[1]
+    rng = np.random.default_rng(seed)
+
+    # draw both levels for every resample, in batches to bound memory
+    differences = []
+    for start in range(0, n, RESAMPLE_BATCH):
+        size = min(RESAMPLE_BATCH, n - start)
+        # times each sentence is drawn, shape (size, sentences)
+        weights = rng.multinomial(sentences, np.full(sentences, 1 / sentences), size=size)
+        f1_by_model = []
+        for counts in (counts_by_seed_a, counts_by_seed_b):
+            # summed counts per resample and seed, shape (size, seeds, 3)
+            summed = np.einsum("bs,ksc->bkc", weights, counts)
+            f1 = _f1_from_counts(summed[:, :, None, :])
+            drawn = rng.integers(len(counts), size=(size, len(counts)))
+            f1_by_model.append(np.take_along_axis(f1, drawn, axis=1).mean(axis=1))
+        differences.append(f1_by_model[0] - f1_by_model[1])
+
+    # percentile interval at the given level
+    tail = (1 - level) / 2 * 100
+    low, high = np.percentile(np.concatenate(differences), [tail, 100 - tail])
+    difference = _seed_averaged_f1(counts_by_seed_a) - _seed_averaged_f1(counts_by_seed_b)
+    return difference, float(low), float(high)
 
 
 def permutation_test(counts_a: np.ndarray, counts_b: np.ndarray, n: int = 10000, seed: int = 0) -> float:

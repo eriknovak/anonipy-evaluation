@@ -1,0 +1,25 @@
+quantity,synthetic_pii,conll2003,source
+test sentences,606,2756,fixed-scoring-significance dataset summaries
+gold entities (model calls per generation),3467,5648,fixed-scoring-significance dataset summaries; one call per entity span
+best paper set fixed exact F1,0.808 (gemma3-12b),0.929 (llama3.3-70b),f1-with-dropped-entities.csv
+gemma3-12b fixed exact F1,0.808,0.923,f1-with-dropped-entities.csv
+closest tested gap to gemma3-12b (F1),0.024 (qwen2.5-14b),,h1-f1-difference-by-model.csv
+paired bootstrap 95% CI half-width on that gap,0.014,,h1-f1-difference-by-model.csv
+gaps not separated at or below 0.02 F1,11 of 14,,fixed-scoring-significance F2
+model calls per model and seed (both datasets),9115,,sum of gold entities
+setups at three seeds (six newer models; Gemma3-12B; Gemma3-4B; Qwen3-8B thinking),9,,variants.yaml
+model calls for all setups and seeds (both datasets),246105,,9 x 3 x 9115
+earlier 95% interval half-width on Gemma3-4B vs Gemma3-12B (F1),0.011,,fixed-scoring-significance pairwise-tests.csv
+timing calls per model (42 Synthetic PII sentences outside the test set),200,,sample_timing_sentences.py; seed 0; one RTX PRO 6000 of ijs-black
+seconds per substitute: gemma3-4b-vllm,0.0057,,MLflow scratch run; 0 of 200 replies broke the schema
+seconds per substitute: qwen3-8b,0.0080,,MLflow scratch run; 0 of 200 replies broke the schema
+seconds per substitute: gemma3-12b-vllm,0.0095,,MLflow scratch run; 0 of 200 replies broke the schema
+seconds per substitute: olmo2-13b,0.0097,,MLflow scratch run; 0 of 200 replies broke the schema
+seconds per substitute: qwen3-14b,0.0100,,MLflow scratch run; 0 of 200 replies broke the schema
+seconds per substitute: gemma3n-e4b,0.0108,,MLflow scratch run; 1 of 200 replies cut at the token limit
+seconds per substitute: mistral-small-24b,0.0257,,MLflow scratch run; 1 of 200 replies cut at the token limit
+seconds per substitute: qwen3-8b-thinking,0.1065,,MLflow scratch run; 648 generated tokens per substitute; 0 of 200 replies broke the schema
+seconds per substitute: gpt-oss-20b,0.0484,,MLflow scratch run; 15 of 200 replies broke the schema; no tracked generation (D7)
+setups generated in tracked runs (gpt-oss-20b left out),8,,D7
+model calls for the tracked setups and seeds (both datasets),218760,,8 x 3 x 9115
+projected generation GPU hours at the timing speeds,1.4,,sum of seconds per substitute over 8 setups x 3 seeds x 9115 calls; model loading adds about 1 minute per setup and dataset

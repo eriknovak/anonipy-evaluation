@@ -1,12 +1,14 @@
 import csv
 import json
-from typing import List
+from collections import defaultdict
+from functools import lru_cache
+from typing import Dict, List, Tuple
 
 from anonipy.definitions import Entity
-from token_splitter import SpaCyTokenSplitter
-from utils.llm_label_generator import LLMLabelGenerator
-from src.utils.ollama_label_generator import OllamaLabelGenerator
+from tqdm import tqdm
+
 from src.utils.evaluate import get_true_entities
+from src.utils.token_splitter import SpaCyTokenSplitter
 
 
 def generate_entities(true_ents: List[dict]) -> List[Entity]:
@@ -26,7 +28,11 @@ def generate_entities(true_ents: List[dict]) -> List[Entity]:
 
 def generate_LLM_labels(test_dataset_path: str, new_dataset_output_path: str, llm_generator: object, use_entity_attrs: bool = False):
     """Saves a new dataset with LLM generated entities."""
-    
+
+    # import the generators here: each needs its own backend installed
+    from src.utils.llm_label_generator import LLMLabelGenerator
+    from src.utils.ollama_label_generator import OllamaLabelGenerator
+
     # Dataset to modify
     with open(test_dataset_path, "r") as f:
         test_dataset = json.load(f)
@@ -46,16 +52,12 @@ def generate_LLM_labels(test_dataset_path: str, new_dataset_output_path: str, ll
           # Turn those entities into Entity objects
           entities = generate_entities(true_entities)
 
-          new_entities = []  # list of new entities
           replacements = {}  # dictionary of replacements
 
           for ent in entities:
-              
+
               # If the entity has already been replaced under different label
-              if ((ent.start_index, ent.end_index) in replacements):
-                generated_text = replacements[(ent.start_index, ent.end_index)]
-              
-              else:
+              if ((ent.start_index, ent.end_index) not in replacements):
                 if use_entity_attrs:
                   entity_attrs = data["language"]
                 else:
@@ -79,16 +81,8 @@ def generate_LLM_labels(test_dataset_path: str, new_dataset_output_path: str, ll
                 writer.writerow({'label': ent.label, 'original_text': ent.text, 'generated_text': generated_text})
                 replacements[(ent.start_index, ent.end_index)] = generated_text
 
-                # Replace the first occurrence of the original entity in text
-                data["text"] = data["text"].replace(ent.text, generated_text, 1)
-              
-              new_entities.append({"text": generated_text, "label": ent.label}) # for 'tokenized_text' & 'ner'
-              
-            
-          # Replace original entities in attributes 'tokenized_text' & 'ner'
-          updated_data = create_new_gliner_example(data, new_entities)
-          # Update the dataset
-          data.update(updated_data)
+          # Replace original entities in attributes 'text', 'tokenized_text' & 'ner'
+          data.update(substitute_example(data, replacements))
           counter += 1
           print(counter)  
     
@@ -127,6 +121,58 @@ LANGUAGE_MAPPING = {
     "German": ("de", "German"),
 }
 
+
+@lru_cache(maxsize=None)
+def language_tokenizer(language: str) -> SpaCyTokenSplitter:
+    """The SpaCy tokenizer of a test set's language, built once per language."""
+    return SpaCyTokenSplitter(lang=LANGUAGE_MAPPING[language])
+
+
+def substitute_example(example: dict, replacements: Dict[Tuple[int, int], str]) -> dict:
+    """Puts each entity's substitute into one GLiNER example, as the paper's script does.
+
+    Each gold span's original text is replaced at its first occurrence in the
+    text, once per span; the text is then tokenized again and the gold spans
+    are found anew from the substitutes, under every label the span had.
+
+    Args:
+        example: A GLiNER example with "text", "language", "tokenized_text" and "ner".
+        replacements: The substitute of each gold span, keyed by its (start, end) token indices.
+
+    Returns:
+        A new example with the substituted "text", "tokenized_text" and "ner"; other fields kept.
+    """
+    text = example["text"]
+    new_entities = []
+    replaced = set()
+    for ent in get_true_entities(example["ner"], example["tokenized_text"]):
+        span = (ent["start_index"], ent["end_index"])
+        if span not in replaced:
+            text = text.replace(ent["text"], replacements[span], 1)
+            replaced.add(span)
+        new_entities.append({"text": replacements[span], "label": ent["label"]})
+
+    return {**example, **create_new_gliner_example({**example, "text": text}, new_entities)}
+
+
+def rebuild_test_set(test_set: List[dict], substitutes: List[dict]) -> List[dict]:
+    """Builds a substituted test set from per-entity substitutes.
+
+    Args:
+        test_set: The original GLiNER examples.
+        substitutes: One record per gold span with "sentence_index", "start_index",
+            "end_index" and the cleaned "generated_text".
+
+    Returns:
+        The substituted examples, in test-set order; the input is not changed.
+    """
+    replacements = defaultdict(dict)
+    for record in substitutes:
+        replacements[record["sentence_index"]][(record["start_index"], record["end_index"])] = record["generated_text"]
+
+    return [substitute_example(example, replacements[i]) for i, example in enumerate(tqdm(test_set, desc="rebuild"))]
+
+
 def create_new_gliner_example(example: dict, new_entities: list) -> dict:
     """
     Updates attributes 'ner' and 'tokenized_text' in a GLiNER-compatible example.
@@ -156,9 +202,7 @@ def create_new_gliner_example(example: dict, new_entities: list) -> dict:
         their start and end indices.
     """
 
-    tokenizer = SpaCyTokenSplitter(
-        lang=LANGUAGE_MAPPING[example["language"]]
-    )
+    tokenizer = language_tokenizer(example["language"])
 
     ttext = [t[0] for t in tokenizer(example["text"])]
     ner = []
