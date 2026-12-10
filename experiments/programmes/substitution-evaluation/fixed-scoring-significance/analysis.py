@@ -13,14 +13,26 @@ Example:
 
 import csv
 import json
+import os
+import sys
 from collections import Counter
 from functools import lru_cache
 from pathlib import Path
+from statistics import mean
 
+import mlflow
 import yaml
+from datachart.charts import BarChart, ForestChart
 
-from src.utils.evaluate import load_sentences, score_sentences
-from src.utils.ner_evaluation import (
+EXPERIMENTS = next(p for p in Path(__file__).resolve().parents if p.name == "experiments")
+TOOLS = EXPERIMENTS / "tools"
+sys.path.insert(0, str(TOOLS if (TOOLS / "create_assets.py").is_file() else EXPERIMENTS))
+
+from create_assets import FULL_WIDTH, ONE_COLUMN, Claim, save_figure  # noqa: E402
+from table_rules import check_table  # noqa: E402
+
+from src.utils.evaluate import load_sentences, score_sentences  # noqa: E402
+from src.utils.ner_evaluation import (  # noqa: E402
     Scoring,
     bootstrap_f1,
     compute_metrics,
@@ -41,6 +53,10 @@ EXPERIMENT_DIR = Path(__file__).resolve().parent
 REPO_DIR = EXPERIMENT_DIR.parents[3]
 RUNS_CONFIG = EXPERIMENT_DIR / "configs" / "runs.yaml"
 TABLES_DIR = EXPERIMENT_DIR / "tables"
+FIGURES_DIR = EXPERIMENT_DIR / "figures"
+MLFLOW_EXPERIMENT = "anonipy-evaluation/fixed-scoring-significance"
+# tables the pre-registered clauses name, kept under those names though they break the naming rule
+PREREGISTERED_TABLES = {"pair-list", "scoring-fix-delta", "f1-with-dropped-entities", "pairwise-tests"}
 DATA_DIR = REPO_DIR / "data" / "experiments" / "fixed-scoring-significance"
 # one folder per run tier, so the analysis never reads a scratch run
 PREDICTIONS_DIR = DATA_DIR / "predictions"
@@ -280,6 +296,26 @@ def substituted_statistics_rows(runs: list) -> list:
 # ======================================
 
 
+@lru_cache(maxsize=None)
+def tracked_run_ids() -> dict:
+    """The MLflow id of the latest finished tracked run per (dataset, test set, label filter).
+
+    Raises:
+        KeyError: If MLFLOW_TRACKING_URI is not set.
+    """
+    mlflow.set_tracking_uri(os.environ["MLFLOW_TRACKING_URI"])
+    runs = mlflow.search_runs(
+        experiment_names=[MLFLOW_EXPERIMENT],
+        filter_string="tags.tier = 'tracked' and tags.round = 'R1' and attributes.status = 'FINISHED'",
+        order_by=["attributes.start_time ASC"],
+    )
+    children = runs[runs["params.id"].notna()]
+    return {
+        (row["params.dataset"], row["params.id"], row["params.label_filter"]): row["run_id"]
+        for _, row in children.iterrows()
+    }
+
+
 def predictions_path(dataset: str, label_filter: str, run_id: str, tier: str = "tracked") -> Path:
     """The file holding one test set's saved predictions under one label filter, per run tier."""
     return PREDICTIONS_DIR / tier / dataset / label_filter / f"{run_id}.jsonl"
@@ -323,10 +359,12 @@ def reproduction_rows(runs: list) -> list:
 
     Returns:
         One row per test set and label filter with saved predictions: the recomputed
-        scores, the largest gap to the paper and whether every value matches at two decimals.
+        scores, the largest gap to the paper, the columns past the tolerance, whether every
+        value matches at two decimals, and the largest gap to the first author's unrounded scores.
     """
     rows = []
     for run in runs:
+        stored = stored_scores(run)
         for label_filter in run["label_filters"]:
             sentences = saved_predictions(run["dataset"], label_filter, run["id"])
             if sentences is None:
@@ -337,10 +375,15 @@ def reproduction_rows(runs: list) -> list:
             rows.append({
                 "run": f"{run['dataset']}/{run['id']}",
                 "label_filter": label_filter,
+                "run_id": tracked_run_ids().get((run["dataset"], run["id"], label_filter)),
                 **scores,
                 **{f"paper_{c}": run["paper"][c] for c in PAPER_COLUMNS},
                 "max_gap": max_gap,
+                "columns_past_tolerance": " ".join(
+                    c for c in PAPER_COLUMNS if abs(scores[c] - run["paper"][c]) > PAPER_TOLERANCE
+                ),
                 "reproduces": "yes" if max_gap <= PAPER_TOLERANCE else "no",
+                "max_gap_to_stored": max(abs(scores[c] - stored[c]) for c in PAPER_COLUMNS),
             })
 
     return rows
@@ -376,6 +419,7 @@ def scoring_fix_rows(runs: list, passing: set) -> list:
             rows.append({
                 "run": f"{run['dataset']}/{run['id']}",
                 "label_filter": label_filter,
+                "run_id": tracked_run_ids().get((run["dataset"], run["id"], label_filter)),
                 "exact_f1_paper_scoring": paper_f1,
                 "exact_f1_fixed_scoring": fixed_f1,
                 "exact_f1_inflation": paper_f1 - fixed_f1,
@@ -386,6 +430,59 @@ def scoring_fix_rows(runs: list, passing: set) -> list:
     return sorted(rows, key=lambda row: -row["exact_f1_inflation"])
 
 
+def without_spaces(text: str) -> str:
+    """The text with all whitespace removed; gold texts are tokens joined by spaces, replacement texts are raw."""
+    return "".join(text.split())
+
+
+def single_sentence_texts(source_gold: list) -> set:
+    """The source entity texts that occur in exactly one sentence, where a replacement file maps them exactly."""
+    sentences_per_text = Counter(text for gold in source_gold for text in {e["text"] for e in gold})
+    return {text for text, count in sentences_per_text.items() if count == 1}
+
+
+def split_lost_entities(
+    source_gold: list, substituted_gold: list, substituted_texts: list, replacements: dict, exact_texts: set
+) -> dict:
+    """Split lost source entities into failed searches and merges, on names a replacement file maps exactly.
+
+    A replacement file keeps one substitute per source text, so only a text in one
+    sentence has a known substitute there (D5). Texts are compared without whitespace.
+
+    Args:
+        source_gold: The original test set's gold entities per sentence.
+        substituted_gold: The substituted test set's gold entities for the same sentences.
+        substituted_texts: The substituted sentences' texts.
+        replacements: The run's replacement file, source text to substitute.
+        exact_texts: The source texts that occur in one sentence only.
+
+    Returns:
+        The count of exactly mapped source entities, those whose substitute is missing
+        from the substituted gold, how many of those were left unchanged in the sentence
+        text, and those sharing a found substitute with another.
+    """
+    substitutes = {without_spaces(source): substitute for source, substitute in replacements.items()}
+    counts = Counter()
+    for source, substituted, text_after in zip(source_gold, substituted_gold, substituted_texts):
+        substituted_pairs = {(without_spaces(e["text"]), e["label"]) for e in substituted}
+        found = Counter()
+        for text, label in {(e["text"], e["label"]) for e in source}:
+            if text not in exact_texts or without_spaces(text) not in substitutes:
+                continue
+            counts["exact_subset_entities"] += 1
+            pair = (without_spaces(substitutes[without_spaces(text)]), label)
+            if pair in substituted_pairs:
+                found[pair] += 1
+            else:
+                counts["failed_searches"] += 1
+                # the source text still in the sentence: never replaced, now unannotated
+                counts["failed_left_unchanged"] += without_spaces(text) in without_spaces(text_after)
+        counts["merged_entities"] += sum(n - 1 for n in found.values())
+
+    keys = ["exact_subset_entities", "failed_searches", "failed_left_unchanged", "merged_entities"]
+    return {key: counts[key] for key in keys}
+
+
 def dropped_entity_rows(runs: list, passing: set) -> list:
     """Fixed exact F1 with every source entity lost from the substituted gold counted as a miss.
 
@@ -394,8 +491,11 @@ def dropped_entity_rows(runs: list, passing: set) -> list:
         passing: The test sets that reproduce Table 1; the others are left out (D6).
 
     Returns:
-        One row per substituted test set with saved predictions and an original beside it:
-        its gold-entity count, its lost entities and fixed exact F1 with and without them.
+        One row per substituted test set with saved predictions and an original beside it: its
+        gold-entity count; the net lost-or-merged count over all source entities; on the
+        exactly mapped subset, its share and its failed searches and merges; and fixed exact F1
+        without lost entities, with the subset's failed searches as misses (a lower bound on all
+        failed searches) and with the net lost-or-merged count as misses.
     """
     rows = []
     for run in runs:
@@ -407,19 +507,30 @@ def dropped_entity_rows(runs: list, passing: set) -> list:
             continue
 
         # count the matches and the lost entities per sentence
+        source_gold, gold = [s["gold"] for s in source], [s["gold"] for s in sentences]
         counts = fixed_exact_counts(sentences)
-        lost = count_lost_entities([s["gold"] for s in source], [s["gold"] for s in sentences])
+        lost_or_merged = int(count_lost_entities(source_gold, gold).sum())
+        with open(REPO_DIR / run["replacements"], "r", encoding="utf8") as f:
+            replacements = json.load(f)
+        texts = [example["text"] for example in load_test_set(run["dataset"], run["id"])]
+        split = split_lost_entities(source_gold, gold, texts, replacements, single_sentence_texts(source_gold))
+
+        source_entities = sum(len({(e["text"], e["label"]) for e in g}) for g in source_gold)
 
         tp, fp, fn = (int(c) for c in counts.sum(axis=0))
         rows.append({
             "run": f"{run['dataset']}/{run['id']}",
+            "run_id": tracked_run_ids().get((run["dataset"], run["id"], FIXED_LABEL_FILTER)),
             "gold_entities": tp + fn,
-            "lost_entities": int(lost.sum()),
+            "lost_or_merged_entities": lost_or_merged,
+            "exact_subset_share": split["exact_subset_entities"] / source_entities,
+            **split,
             "exact_f1": compute_metrics(tp, fp, fn)[2],
-            "exact_f1_lost_as_misses": compute_metrics(tp, fp, fn + int(lost.sum()))[2],
+            "exact_f1_failed_as_misses": compute_metrics(tp, fp, fn + split["failed_searches"])[2],
+            "exact_f1_lost_or_merged_as_misses": compute_metrics(tp, fp, fn + lost_or_merged)[2],
         })
 
-    return sorted(rows, key=lambda row: -row["exact_f1_lost_as_misses"])
+    return sorted(rows, key=lambda row: -row["exact_f1_failed_as_misses"])
 
 
 def top_gemma3(passing: set):
@@ -460,7 +571,8 @@ def pairwise_test_rows(pairs: list, passing: set) -> list:
     for pair in pairs:
         run_a = gemma3 if pair["test_set_a"] == TOP_GEMMA3 else pair["test_set_a"]
         run_b = pair["test_set_b"]
-        row = {"pair": pair["pair"], "clause": pair["clause"], "test_set_a": run_a, "test_set_b": run_b}
+        row = {"pair": pair["pair"], "dataset": pair["dataset"], "clause": pair["clause"],
+               "test_set_a": run_a, "test_set_b": run_b}
 
         # a pair left out by the table 1 check is listed untested
         fails = [run for run in [run_a, run_b] if run and (pair["dataset"], run) not in passing]
@@ -527,6 +639,7 @@ def language_rows(runs: list, passing: set) -> list:
             rows.append({
                 "run": f"{run['dataset']}/{run['id']}",
                 "language": language,
+                "run_id": tracked_run_ids().get((run["dataset"], run["id"], FIXED_LABEL_FILTER)),
                 "sentences": len(index),
                 "exact_f1": f1,
                 "ci_low": low,
@@ -536,17 +649,241 @@ def language_rows(runs: list, passing: set) -> list:
     return sorted(rows, key=lambda row: (row["language"], -row["exact_f1"]))
 
 
+# ======================================
+# Replacement quality
+# ======================================
+
+
+def replacement_quality_rows(runs: list) -> list:
+    """Per model and dataset, how its replacement file treats the distinct source entities.
+
+    Args:
+        runs: The rows of the run map.
+
+    Returns:
+        One row per substituted test set: its distinct source texts, the share left empty,
+        the share whose reply spans several lines (a malformed reply), the share copied
+        unchanged, and the share of distinct sources that get a substitute no other source shares.
+    """
+    rows = []
+    for run in runs:
+        if run["id"] == "original":
+            continue
+        with open(REPO_DIR / run["replacements"], "r", encoding="utf8") as f:
+            replacements = json.load(f)
+
+        substitutes = Counter(without_spaces(value) for value in replacements.values())
+        sources = len(replacements)
+        rows.append({
+            "test_set": f"{run['dataset']}/{run['id']}",
+            "dataset": run["dataset"],
+            "source_texts": sources,
+            "empty_share": sum(not value.strip() for value in replacements.values()) / sources,
+            "multiline_share": sum("\n" in value.strip() for value in replacements.values()) / sources,
+            "copied_share": sum(without_spaces(k) == without_spaces(v) for k, v in replacements.items()) / sources,
+            "distinct_substitute_share": sum(
+                substitutes[without_spaces(value)] == 1 for value in replacements.values()
+            ) / sources,
+        })
+
+    return sorted(rows, key=lambda row: (row["dataset"], -row["distinct_substitute_share"]))
+
+
+# ======================================
+# Clause readings and audit
+# ======================================
+
+
+def h1_outcome(rows: list) -> str:
+    """H1's outcome from its pair rows: every non-Gemma set beaten and separated, or one ahead and separated."""
+    if any(row["separated"] == "yes" and row["exact_f1_difference"] < 0 for row in rows):
+        return "refuted"
+    tested = [row for row in rows if row["p"] is not None]
+    if len(tested) == len(rows) and all(row["separated"] == "yes" and row["exact_f1_difference"] > 0 for row in rows):
+        return "confirmed"
+    return "inconclusive"
+
+
+def coverage_outcome(read: int) -> str:
+    """A measured reading's outcome: answered when any pair or set was read; the qualifier says how many."""
+    return "answered" if read else "unanswered"
+
+
+def clause_reading_rows(pairs_tested: list, scoring_fix: list, languages: list, dropped: list) -> list:
+    """One reading per clause and qualifier, from the strict tables (D6), for the record's predictions block.
+
+    A measured qualifier reads answered when the Table 1 check left any of its pairs or test sets in,
+    and its text says how many.
+    """
+    rows = []
+
+    # h1: the closest tested gap, with the outcome over all 16 pairs
+    h1 = [row for row in pairs_tested if row["clause"] == "H1"]
+    tested = [row for row in h1 if row["p"] is not None]
+    closest = min(tested, key=lambda row: row["exact_f1_difference"]) if tested else None
+    rows.append({
+        "clause": "H1", "qualifier": f"top Gemma3 minus closest tested model, {len(tested)} of {len(h1)} pairs tested",
+        "value": closest and closest["exact_f1_difference"], "ci_low": closest and closest["ci_low"],
+        "ci_high": closest and closest["ci_high"], "bar": 0.0, "margin": None, "outcome": h1_outcome(h1),
+    })
+
+    # q1: one reading per group of pairs
+    groups = [
+        ("Gemma3-4B vs Gemma3-12B, Synthetic PII", "synthetic-pii", False),
+        ("tied models, CoNLL-2003", "conll2003", False),
+        ("each model vs original, Synthetic PII", "synthetic-pii", True),
+        ("each model vs original, CoNLL-2003", "conll2003", True),
+    ]
+    for name, dataset, against_original in groups:
+        group = [r for r in pairs_tested if r["clause"] == "Q1" and r["dataset"] == dataset
+                 and (r["test_set_b"] == "original") == against_original]
+        read = [r for r in group if r["p"] is not None]
+        single = read[0] if len(group) == 1 and read else None
+        rows.append({
+            "clause": "Q1", "qualifier": f"{name}, {len(read)} of {len(group)} pairs tested",
+            "value": single and single["exact_f1_difference"], "ci_low": single and single["ci_low"],
+            "ci_high": single and single["ci_high"], "bar": None, "margin": None,
+            "outcome": coverage_outcome(len(read)),
+        })
+
+    # q2: the largest inflation on the paper's path, every label (D7)
+    for dataset in DATASETS:
+        sets = [r for r in scoring_fix if r["run"].startswith(dataset) and r["label_filter"] == FIXED_LABEL_FILTER]
+        rows.append({
+            "clause": "Q2", "qualifier": f"largest exact F1 inflation, {dataset}, {len(sets)} test sets",
+            "value": max((r["exact_f1_inflation"] for r in sets), default=None), "ci_low": None, "ci_high": None,
+            "bar": None, "margin": None, "outcome": coverage_outcome(len(sets)),
+        })
+
+    # q3: mean fixed exact f1 per language over the test sets that pass the check
+    for language in sorted({r["language"] for r in languages}):
+        values = [r["exact_f1"] for r in languages if r["language"] == language]
+        rows.append({
+            "clause": "Q3", "qualifier": f"mean fixed exact F1, {language}, {len(values)} test sets",
+            "value": mean(values), "ci_low": None, "ci_high": None, "bar": None, "margin": None,
+            "outcome": coverage_outcome(len(values)),
+        })
+
+    # q4: the largest drop when the subset's failed searches count as misses
+    for dataset in DATASETS:
+        sets = [r for r in dropped if r["run"].startswith(dataset)]
+        rows.append({
+            "clause": "Q4", "qualifier": f"largest F1 drop with failed searches as misses, {dataset}, {len(sets)} sets",
+            "value": max((r["exact_f1"] - r["exact_f1_failed_as_misses"] for r in sets), default=None),
+            "ci_low": None, "ci_high": None, "bar": None, "margin": None,
+            "outcome": coverage_outcome(len(sets)),
+        })
+
+    return rows
+
+
+def audit_rows(languages: list) -> list:
+    """The counts the clause critique checks for leakage, thin cells and seeds (tables.md, audit table)."""
+    run_ids = tracked_run_ids()
+    return [
+        {"check": "rows shared between splits", "count": None, "expected": 0,
+         "note": "the checkpoints' training splits stayed with the first author, so overlap was not counted"},
+        {"check": "fewest rows per cell", "count": min((r["sentences"] for r in languages), default=None),
+         "expected": None, "note": "the smallest language cell of Synthetic PII"},
+        {"check": "fewest seeds per configuration", "count": 1, "expected": 1,
+         "note": "GLiNER inference is deterministic, one run per test set and label filter"},
+        {"check": "tracked runs", "count": len(run_ids), "expected": 57,
+         "note": "19 Synthetic PII test sets, 19 CoNLL-2003 test sets under two label filters"},
+        {"check": "scratch runs", "count": 0, "expected": None, "note": ""},
+    ]
+
+
+# ======================================
+# Figures
+# ======================================
+
+
+def draw_h1_figure(strict: list, all_sets: list) -> None:
+    """The top Gemma3's lead over each non-Gemma model on Synthetic PII, tested rows first (H1)."""
+    tested = {r["test_set_b"]: r for r in strict if r["clause"] == "H1" and r["p"] is not None}
+    rows = [
+        {
+            "model": row["test_set_b"],
+            "table1_check": "passes" if row["test_set_b"] in tested else "left out",
+            "exact_f1_difference": row["exact_f1_difference"],
+            "ci_low": row["ci_low"],
+            "ci_high": row["ci_high"],
+            "p_holm": tested[row["test_set_b"]]["p_holm"] if row["test_set_b"] in tested else None,
+        }
+        for row in all_sets if row["clause"] == "H1"
+    ]
+    rows.sort(key=lambda r: (r["table1_check"] != "passes", r["exact_f1_difference"]))
+    save_table(rows, "h1-f1-difference-by-model")
+
+    # mute the untested rows and print the test result in the value cell
+    records = []
+    for r in rows:
+        interval = f"{r['exact_f1_difference']:.3f} [{r['ci_low']:.3f}, {r['ci_high']:.3f}]"
+        is_tested = r["table1_check"] == "passes"
+        records.append({
+            "label": r["model"], "estimate": r["exact_f1_difference"], "low": r["ci_low"], "high": r["ci_high"],
+            "group": "reproduces Table 1 (tested)" if is_tested else "does not reproduce Table 1 (not tested)",
+            "text": f"{interval}, p {r['p_holm']:.3f}" if is_tested else f"{interval}, not tested",
+            "emphasis": None if is_tested else "background",
+        })
+    top = strict[0]["test_set_a"] if strict else "gemma3"
+
+    def build():
+        return ForestChart(
+            data=records,
+            title=f"{top} lead on Synthetic PII",
+            xlabel=f"{top} minus model, fixed exact F1",
+            ylabel="model",
+            xmin=-0.05,
+            vlines={"x": 0},
+            show_values=True,
+            values_title="Difference [95% CI], Holm p",
+            figsize=FULL_WIDTH,
+        )
+
+    save_figure(build, FIGURES_DIR / "h1-f1-difference-by-model.svg",
+                claim=Claim("H1", "fixed exact F1 difference", threshold=0.0), width="full-width")
+
+
+def draw_dataset_figure() -> None:
+    """The Synthetic PII test sentences per language, from the statistics table."""
+    rows = original_statistics_rows("synthetic-pii")
+
+    def build():
+        return BarChart(
+            data=[{"label": r["language"], "y": r["entities"]} for r in rows],
+            title="Synthetic PII entities per language",
+            xlabel="language",
+            ylabel="entities (count)",
+            sort="descending",
+            figsize=ONE_COLUMN,
+        )
+
+    save_figure(build, FIGURES_DIR / "dataset-synthetic-pii-entities-by-language.svg")
+
+
 def save_table(rows: list, name: str) -> None:
-    """Write rows to tables/<name>.csv, or say there are none yet."""
+    """Write rows to tables/<name>.csv and check it under the table rules, or say there are none yet.
+
+    Raises:
+        ValueError: If the written table breaks a rule, the naming rule aside for a pre-registered name.
+    """
     if not rows:
         print(f"{name}: no rows yet, table not written")
         return
 
+    # write the table
+    path = TABLES_DIR / f"{name}.csv"
     TABLES_DIR.mkdir(exist_ok=True)
-    with open(TABLES_DIR / f"{name}.csv", "w", newline="", encoding="utf8") as f:
+    with open(path, "w", newline="", encoding="utf8") as f:
         writer = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator="\n")
         writer.writeheader()
         writer.writerows(rows)
+
+    # check it
+    breaches = [b for b in check_table(path) if not (b.rule == "TAB-001" and name in PREREGISTERED_TABLES)]
+    if breaches:
+        raise ValueError(f"table {path} breaks {len(breaches)} rules: " + "; ".join(map(str, breaches)))
     print(f"{name}: {len(rows)} rows")
 
 
@@ -580,16 +917,32 @@ def main():
     passing = passing_test_sets(reproduction)
 
     # size the exact-F1 inflation of the scoring bug (Q2)
-    save_table(scoring_fix_rows(runs, passing), "scoring-fix-delta")
+
+    scoring_fix = scoring_fix_rows(runs, passing)
+    save_table(scoring_fix, "scoring-fix-delta")
 
     # score lost source entities as misses (Q4)
-    save_table(dropped_entity_rows(runs, passing), "f1-with-dropped-entities")
+    dropped = dropped_entity_rows(runs, passing)
+    save_table(dropped, "f1-with-dropped-entities")
+    save_table(replacement_quality_rows(runs), "replacement-quality-by-model")
 
     # score each language of synthetic pii (Q3)
-    save_table(language_rows(runs, passing), "f1-by-language")
+    languages = language_rows(runs, passing)
+    save_table(languages, "f1-by-language")
 
-    # test the named gaps against the test-set noise (H1, Q1)
-    save_table(pairwise_test_rows(pairs, passing), "pairwise-tests")
+    # test the named gaps against the test-set noise (H1, Q1), and beside it every test set (D6)
+    strict = pairwise_test_rows(pairs, passing)
+    save_table(strict, "pairwise-tests")
+    every_set = {(run["dataset"], run["id"]) for run in runs}
+    all_sets = pairwise_test_rows(pairs, every_set)
+    save_table(all_sets, "f1-difference-all-test-sets-by-pair")
+
+    # the standard tables and the figures the record reads
+    save_table(clause_reading_rows(strict, scoring_fix, languages, dropped), "clause-readings")
+    save_table(audit_rows(languages), "audit-count-by-check")
+    FIGURES_DIR.mkdir(exist_ok=True)
+    draw_h1_figure(strict, all_sets)
+    draw_dataset_figure()
 
 
 if __name__ == "__main__":

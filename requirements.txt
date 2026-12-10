@@ -22,3 +22,5 @@ pyyaml
 mlflow
 pytest
 black
+# figures through experiments/tools/create_assets.py
+datachart>=1.2

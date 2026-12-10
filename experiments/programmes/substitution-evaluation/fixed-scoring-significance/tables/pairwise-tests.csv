@@ -1,0 +1,60 @@
+pair,dataset,clause,test_set_a,test_set_b,exact_f1_difference,ci_low,ci_high,p,left_out,p_holm,separated
+synthetic-pii: gemma3-top vs llama3-8b,synthetic-pii,H1,gemma3-12b,llama3-8b,,,,,fails the Table 1 check: llama3-8b,,
+synthetic-pii: gemma3-top vs qwen2.5-14b,synthetic-pii,H1,gemma3-12b,qwen2.5-14b,0.023705295866320863,0.01044540072091168,0.03754049724728269,0.0015998400159984002,,0.06719328067193281,no
+synthetic-pii: gemma3-top vs qwen2.5-7b,synthetic-pii,H1,gemma3-12b,qwen2.5-7b,,,,,fails the Table 1 check: qwen2.5-7b,,
+synthetic-pii: gemma3-top vs llama3.3-70b,synthetic-pii,H1,gemma3-12b,llama3.3-70b,,,,,fails the Table 1 check: llama3.3-70b,,
+synthetic-pii: gemma3-top vs olmo2-7b,synthetic-pii,H1,gemma3-12b,olmo2-7b,,,,,fails the Table 1 check: olmo2-7b,,
+synthetic-pii: gemma3-top vs llama3.1-8b,synthetic-pii,H1,gemma3-12b,llama3.1-8b,0.06663371996321688,0.05326186939305046,0.0805086010957642,0.00019998000199980003,,0.011798820117988202,yes
+synthetic-pii: gemma3-top vs llama3.2-3b,synthetic-pii,H1,gemma3-12b,llama3.2-3b,0.07748280606465996,0.06278865895697945,0.09372718321381711,0.00019998000199980003,,0.011798820117988202,yes
+synthetic-pii: gemma3-top vs dolphin3-8b,synthetic-pii,H1,gemma3-12b,dolphin3-8b,,,,,fails the Table 1 check: dolphin3-8b,,
+synthetic-pii: gemma3-top vs llama3.2-1b,synthetic-pii,H1,gemma3-12b,llama3.2-1b,0.20108687089983435,0.18361112255956713,0.21989534073495096,0.00019998000199980003,,0.011798820117988202,yes
+synthetic-pii: gemma3-top vs deepseek-r1-8b,synthetic-pii,H1,gemma3-12b,deepseek-r1-8b,0.20907878410153258,0.1899789548746641,0.22873830236749249,0.00019998000199980003,,0.011798820117988202,yes
+synthetic-pii: gemma3-top vs mistral-openorca-7b,synthetic-pii,H1,gemma3-12b,mistral-openorca-7b,0.2232237479519228,0.2038365105849122,0.24351184232489392,0.00019998000199980003,,0.011798820117988202,yes
+synthetic-pii: gemma3-top vs phi4-14b,synthetic-pii,H1,gemma3-12b,phi4-14b,,,,,fails the Table 1 check: phi4-14b,,
+synthetic-pii: gemma3-top vs smollm2-1.7b,synthetic-pii,H1,gemma3-12b,smollm2-1.7b,,,,,fails the Table 1 check: smollm2-1.7b,,
+synthetic-pii: gemma3-top vs smollm2-360m,synthetic-pii,H1,gemma3-12b,smollm2-360m,0.5092963285726715,0.4901857139678151,0.526901311926775,0.00019998000199980003,,0.011798820117988202,yes
+synthetic-pii: gemma3-top vs mistral-7b,synthetic-pii,H1,gemma3-12b,mistral-7b,0.5227084405866228,0.5019422712028603,0.5434966688029917,0.00019998000199980003,,0.011798820117988202,yes
+synthetic-pii: gemma3-top vs smollm2-135m,synthetic-pii,H1,gemma3-12b,smollm2-135m,0.7805130834266616,0.7668302019656938,0.7952522125373771,0.00019998000199980003,,0.011798820117988202,yes
+synthetic-pii: gemma3-4b vs gemma3-12b,synthetic-pii,Q1,gemma3-4b,gemma3-12b,-0.0015315520437421126,-0.012905457705804226,0.009997875587855129,0.7913208679132087,,1.0,no
+conll2003: qwen2.5-7b vs qwen2.5-14b,conll2003,Q1,qwen2.5-7b,qwen2.5-14b,,,,,"fails the Table 1 check: qwen2.5-7b, qwen2.5-14b",,
+conll2003: qwen2.5-7b vs llama3.3-70b,conll2003,Q1,qwen2.5-7b,llama3.3-70b,,,,,fails the Table 1 check: qwen2.5-7b,,
+conll2003: qwen2.5-7b vs gemma3-4b,conll2003,Q1,qwen2.5-7b,gemma3-4b,,,,,"fails the Table 1 check: qwen2.5-7b, gemma3-4b",,
+conll2003: qwen2.5-14b vs llama3.3-70b,conll2003,Q1,qwen2.5-14b,llama3.3-70b,,,,,fails the Table 1 check: qwen2.5-14b,,
+conll2003: qwen2.5-14b vs gemma3-4b,conll2003,Q1,qwen2.5-14b,gemma3-4b,,,,,"fails the Table 1 check: qwen2.5-14b, gemma3-4b",,
+conll2003: llama3.3-70b vs gemma3-4b,conll2003,Q1,llama3.3-70b,gemma3-4b,,,,,fails the Table 1 check: gemma3-4b,,
+synthetic-pii: gemma3-4b vs original,synthetic-pii,Q1,gemma3-4b,original,,,,,fails the Table 1 check: original,,
+synthetic-pii: gemma3-12b vs original,synthetic-pii,Q1,gemma3-12b,original,,,,,fails the Table 1 check: original,,
+synthetic-pii: llama3-8b vs original,synthetic-pii,Q1,llama3-8b,original,,,,,"fails the Table 1 check: llama3-8b, original",,
+synthetic-pii: qwen2.5-14b vs original,synthetic-pii,Q1,qwen2.5-14b,original,,,,,fails the Table 1 check: original,,
+synthetic-pii: qwen2.5-7b vs original,synthetic-pii,Q1,qwen2.5-7b,original,,,,,"fails the Table 1 check: qwen2.5-7b, original",,
+synthetic-pii: llama3.3-70b vs original,synthetic-pii,Q1,llama3.3-70b,original,,,,,"fails the Table 1 check: llama3.3-70b, original",,
+synthetic-pii: olmo2-7b vs original,synthetic-pii,Q1,olmo2-7b,original,,,,,"fails the Table 1 check: olmo2-7b, original",,
+synthetic-pii: llama3.1-8b vs original,synthetic-pii,Q1,llama3.1-8b,original,,,,,fails the Table 1 check: original,,
+synthetic-pii: llama3.2-3b vs original,synthetic-pii,Q1,llama3.2-3b,original,,,,,fails the Table 1 check: original,,
+synthetic-pii: dolphin3-8b vs original,synthetic-pii,Q1,dolphin3-8b,original,,,,,"fails the Table 1 check: dolphin3-8b, original",,
+synthetic-pii: llama3.2-1b vs original,synthetic-pii,Q1,llama3.2-1b,original,,,,,fails the Table 1 check: original,,
+synthetic-pii: deepseek-r1-8b vs original,synthetic-pii,Q1,deepseek-r1-8b,original,,,,,fails the Table 1 check: original,,
+synthetic-pii: mistral-openorca-7b vs original,synthetic-pii,Q1,mistral-openorca-7b,original,,,,,fails the Table 1 check: original,,
+synthetic-pii: phi4-14b vs original,synthetic-pii,Q1,phi4-14b,original,,,,,"fails the Table 1 check: phi4-14b, original",,
+synthetic-pii: smollm2-1.7b vs original,synthetic-pii,Q1,smollm2-1.7b,original,,,,,"fails the Table 1 check: smollm2-1.7b, original",,
+synthetic-pii: smollm2-360m vs original,synthetic-pii,Q1,smollm2-360m,original,,,,,fails the Table 1 check: original,,
+synthetic-pii: mistral-7b vs original,synthetic-pii,Q1,mistral-7b,original,,,,,fails the Table 1 check: original,,
+synthetic-pii: smollm2-135m vs original,synthetic-pii,Q1,smollm2-135m,original,,,,,fails the Table 1 check: original,,
+conll2003: qwen2.5-7b vs original,conll2003,Q1,qwen2.5-7b,original,,,,,fails the Table 1 check: qwen2.5-7b,,
+conll2003: qwen2.5-14b vs original,conll2003,Q1,qwen2.5-14b,original,,,,,fails the Table 1 check: qwen2.5-14b,,
+conll2003: llama3.3-70b vs original,conll2003,Q1,llama3.3-70b,original,-0.019662550875816143,-0.026906844259167794,-0.012684152335928466,0.00019998000199980003,,0.011798820117988202,yes
+conll2003: gemma3-4b vs original,conll2003,Q1,gemma3-4b,original,,,,,fails the Table 1 check: gemma3-4b,,
+conll2003: gemma3-12b vs original,conll2003,Q1,gemma3-12b,original,-0.025154708497148626,-0.03236512111404154,-0.01828956745525738,0.00019998000199980003,,0.011798820117988202,yes
+conll2003: llama3-8b vs original,conll2003,Q1,llama3-8b,original,,,,,fails the Table 1 check: llama3-8b,,
+conll2003: llama3.2-3b vs original,conll2003,Q1,llama3.2-3b,original,,,,,fails the Table 1 check: llama3.2-3b,,
+conll2003: llama3.1-8b vs original,conll2003,Q1,llama3.1-8b,original,,,,,fails the Table 1 check: llama3.1-8b,,
+conll2003: olmo2-7b vs original,conll2003,Q1,olmo2-7b,original,-0.07323525846907253,-0.08230502477396888,-0.06406722683285354,0.00019998000199980003,,0.011798820117988202,yes
+conll2003: dolphin3-8b vs original,conll2003,Q1,dolphin3-8b,original,-0.17119987352872357,-0.185006544882366,-0.15841110405168832,0.00019998000199980003,,0.011798820117988202,yes
+conll2003: deepseek-r1-8b vs original,conll2003,Q1,deepseek-r1-8b,original,-0.18613720252409072,-0.19922210976579255,-0.17221504654253925,0.00019998000199980003,,0.011798820117988202,yes
+conll2003: llama3.2-1b vs original,conll2003,Q1,llama3.2-1b,original,-0.22651386620249714,-0.24197097756285021,-0.2134195282688735,0.00019998000199980003,,0.011798820117988202,yes
+conll2003: mistral-openorca-7b vs original,conll2003,Q1,mistral-openorca-7b,original,-0.3042682897818201,-0.31777089569718825,-0.2897175897670002,0.00019998000199980003,,0.011798820117988202,yes
+conll2003: phi4-14b vs original,conll2003,Q1,phi4-14b,original,,,,,fails the Table 1 check: phi4-14b,,
+conll2003: mistral-7b vs original,conll2003,Q1,mistral-7b,original,,,,,fails the Table 1 check: mistral-7b,,
+conll2003: smollm2-1.7b vs original,conll2003,Q1,smollm2-1.7b,original,-0.3972878996679967,-0.4112820352512735,-0.38293583706348977,0.00019998000199980003,,0.011798820117988202,yes
+conll2003: smollm2-360m vs original,conll2003,Q1,smollm2-360m,original,,,,,fails the Table 1 check: smollm2-360m,,
+conll2003: smollm2-135m vs original,conll2003,Q1,smollm2-135m,original,-0.9443403279617183,-0.9508974719499037,-0.937828916283636,0.00019998000199980003,,0.011798820117988202,yes

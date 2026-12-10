@@ -224,7 +224,7 @@ def count_ner_matches(
 def count_lost_entities(source_ents: List[List[Entity]], substituted_ents: List[List[Entity]]) -> np.ndarray:
     """Count, per sentence, the source entities missing from the substituted gold.
 
-    A lower bound: two source entities given one shared substitute count as one lost.
+    A net count: two source entities given one shared substitute also count, and an extra substituted pair offsets one.
 
     Args:
         source_ents: The original test set's gold entities for each sentence.

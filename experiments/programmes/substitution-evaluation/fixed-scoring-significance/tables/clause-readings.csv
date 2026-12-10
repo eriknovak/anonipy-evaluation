@@ -1,0 +1,17 @@
+clause,qualifier,value,ci_low,ci_high,bar,margin,outcome
+H1,"top Gemma3 minus closest tested model, 9 of 16 pairs tested",0.023705295866320863,0.01044540072091168,0.03754049724728269,0.0,,inconclusive
+Q1,"Gemma3-4B vs Gemma3-12B, Synthetic PII, 1 of 1 pairs tested",-0.0015315520437421126,-0.012905457705804226,0.009997875587855129,,,answered
+Q1,"tied models, CoNLL-2003, 0 of 6 pairs tested",,,,,,unanswered
+Q1,"each model vs original, Synthetic PII, 0 of 18 pairs tested",,,,,,unanswered
+Q1,"each model vs original, CoNLL-2003, 9 of 18 pairs tested",,,,,,answered
+Q2,"largest exact F1 inflation, synthetic-pii, 11 test sets",0.0002652555448983372,,,,,answered
+Q2,"largest exact F1 inflation, conll2003, 10 test sets",0.00320246595000793,,,,,answered
+Q3,"mean fixed exact F1, Dutch, 11 test sets",0.5836376237849071,,,,,answered
+Q3,"mean fixed exact F1, English, 11 test sets",0.6253046843866693,,,,,answered
+Q3,"mean fixed exact F1, French, 11 test sets",0.5584646076772589,,,,,answered
+Q3,"mean fixed exact F1, German, 11 test sets",0.5680932745725777,,,,,answered
+Q3,"mean fixed exact F1, Greek, 11 test sets",0.5631877712087595,,,,,answered
+Q3,"mean fixed exact F1, Italian, 11 test sets",0.5674331903991329,,,,,answered
+Q3,"mean fixed exact F1, Slovene, 11 test sets",0.5197695716547373,,,,,answered
+Q4,"largest F1 drop with failed searches as misses, synthetic-pii, 11 sets",0.0324617548567151,,,,,answered
+Q4,"largest F1 drop with failed searches as misses, conll2003, 9 sets",0.0011525682176163343,,,,,answered

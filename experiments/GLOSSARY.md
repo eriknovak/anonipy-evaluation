@@ -32,6 +32,14 @@ term; never remove one a record still uses.
 - **Holm correction**: a step-down adjustment of p-values that keeps the chance of any false difference at the chosen level when many pairs are tested.
 - **q05, q50, q95** (q05, q50, q95): the 5th, 50th (median) and 95th percentiles of a distribution.
 
+## Entity substitution
+
+- **GLiNER**: a named-entity recognition model that finds spans of whatever entity labels its prompt names; the records score fine-tuned GLiNER checkpoints on each test set.
+- **Substituted test set**: a copy of a test set in which a language model replaced each named entity with a made-up one; its gold entities are rebuilt by searching each sentence for the substitutes.
+- **Replacement file**: the map from each source entity text to the one substitute a language model gave it, saved per model and dataset.
+- **Failed search**: a source entity whose substitute is not found in the substituted sentence, so it drops out of the rebuilt gold; often the source text was never replaced at all.
+- **Merged entity**: two source entities that received the same substitute, so the rebuilt gold holds one entity where the source held two.
+
 ## Other
 
 - **Variant** (arm): one version of the method an experiment compares, declared in `variants.yaml` before its runs, with a round and an optional parent it changes.
