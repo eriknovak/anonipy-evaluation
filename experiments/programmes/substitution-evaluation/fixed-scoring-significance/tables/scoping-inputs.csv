@@ -1,0 +1,43 @@
+dataset,framework,run,input,distinct_entities,on_disk
+conll2003,ollama,deepseek-r1,replacement file,2637,yes
+conll2003,ollama,deepseek_SO,replacement file,2637,yes
+conll2003,ollama,dolphin3,replacement file,2637,yes
+conll2003,ollama,dolphin3_SO,replacement file,2637,yes
+conll2003,ollama,gemma3_12b,replacement file,2637,yes
+conll2003,ollama,gemma3_4b,replacement file,2637,yes
+conll2003,ollama,llama3.1_8b,replacement file,2637,yes
+conll2003,ollama,llama3.3,replacement file,2637,yes
+conll2003,ollama,llama3_8b,replacement file,2637,yes
+conll2003,ollama,mistral-openorca,replacement file,2637,yes
+conll2003,ollama,mistral-openorca_SO,replacement file,2637,yes
+conll2003,ollama,olmo2,replacement file,2637,yes
+conll2003,ollama,phi4,replacement file,2637,yes
+conll2003,ollama,phi4_SO,replacement file,2637,yes
+conll2003,ollama,qwen2.5_14b,replacement file,2637,yes
+synthetic-pii,transformers,llm10_repl,replacement file,2506,yes
+synthetic-pii,transformers,llm1_repl,replacement file,2506,yes
+synthetic-pii,transformers,llm2_repl,replacement file,2506,yes
+synthetic-pii,transformers,llm3_repl,replacement file,2506,yes
+synthetic-pii,transformers,llm4_quant_repl,replacement file,2506,yes
+synthetic-pii,transformers,llm4_repl,replacement file,2506,yes
+synthetic-pii,transformers,llm6_quant_repl,replacement file,2506,yes
+synthetic-pii,transformers,llm6_repl,replacement file,2506,yes
+synthetic-pii,transformers,llm7_repl,replacement file,2506,yes
+synthetic-pii,transformers,llm8_repl,replacement file,2506,yes
+synthetic-pii,transformers,llm9_repl,replacement file,2506,yes
+conll2003,transformers,llm10_repl,replacement file,2637,yes
+conll2003,transformers,llm1_repl,replacement file,2637,yes
+conll2003,transformers,llm2_repl,replacement file,2637,yes
+conll2003,transformers,llm3_repl,replacement file,2637,yes
+conll2003,transformers,llm4_quant_repl,replacement file,2637,yes
+conll2003,transformers,llm4_repl,replacement file,2637,yes
+conll2003,transformers,llm6_quant_repl,replacement file,2637,yes
+conll2003,transformers,llm6_repl,replacement file,2637,yes
+conll2003,transformers,llm7_repl,replacement file,2637,yes
+conll2003,transformers,llm8_repl,replacement file,2637,yes
+conll2003,transformers,llm9_repl,replacement file,2637,yes
+synthetic-pii,ollama,all 11 ollama models,replacement file,2506,yes
+synthetic-pii,any,test split,original test set,,"no (unseeded split, first author)"
+conll2003,any,test split,original test set,,rebuildable (official HF test split)
+synthetic-pii,any,checkpoint-265,fine-tuned GLiNER,,no (first author)
+conll2003,any,checkpoint-1392,fine-tuned GLiNER,,no (first author)

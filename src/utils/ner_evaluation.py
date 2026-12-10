@@ -1,10 +1,25 @@
+from functools import partial
+
 from typing_extensions import List, Literal, Tuple, TypedDict, Union
 import numpy as np
+from scipy import stats
+
+
+# ======================================
+# Constants
+# ======================================
+
+
+# resamples evaluated at once; bounds memory to batch x sentences x 3 counts
+RESAMPLE_BATCH = 1000
 
 
 # ======================================
 # Typings
 # ======================================
+
+
+Scoring = Literal["paper-scoring", "fixed-scoring"]
 
 
 class Entity(TypedDict):
@@ -71,19 +86,21 @@ def longest_common_substring(text1: str, text2: str) -> float:
 
 
 def _exact_ner_evaluation(
-    true_ents: List[Entity], pred_ents: List[Entity]
+    true_ents: List[Entity], pred_ents: List[Entity], scoring: Scoring = "paper-scoring"
 ) -> Tuple[float, float, float]:
     """Evaluate named entity recognition performance using exact matching.
 
     Args:
         true_ents: List of true entities.
         pred_ents: List of predicted entities.
+        scoring: "paper-scoring" counts an example with no true and no predicted
+            entity as one true positive; "fixed-scoring" counts nothing for it.
 
     Returns:
         The true positives, false positives, and false negatives.
     """
     if len(true_ents) == 0 and len(pred_ents) == 0:
-        return 1, 0, 0
+        return (1, 0, 0) if scoring == "paper-scoring" else (0, 0, 0)
 
     true_ents_set = set((ent["text"], ent["label"]) for ent in true_ents)
     pred_ents_set = set((ent["text"], ent["label"]) for ent in pred_ents)
@@ -95,9 +112,7 @@ def _exact_ner_evaluation(
     return tp, fp, fn
 
 
-def _relaxed_ner_evaluation(
-    true_ents: List[Entity], pred_ents: List[Entity]
-) -> Tuple[float, float, float]:
+def _relaxed_ner_evaluation(true_ents: List[Entity], pred_ents: List[Entity]) -> Tuple[float, float, float]:
     """Evaluate named entity recognition performance using relaxed matching.
 
     When using relaxed matching, the algorithm considers an entity as correct if the
@@ -173,12 +188,74 @@ def _overlap_ner_evaluation(
     return p, r, f1
 
 
+def count_ner_matches(
+    true_ents: List[List[Entity]],
+    pred_ents: List[List[Entity]],
+    match_type: Union[Literal["exact"], Literal["relaxed"]] = "exact",
+    scoring: Scoring = "paper-scoring",
+) -> np.ndarray:
+    """Count true positives, false positives and false negatives per example.
+
+    Args:
+        true_ents: List of true entities for each example.
+        pred_ents: List of predicted entities for each example.
+        match_type: The matching to use, either "exact" or "relaxed".
+        scoring: How an example without entities counts, see `_exact_ner_evaluation`.
+
+    Returns:
+        An integer array of shape (examples, 3) holding tp, fp and fn per example.
+
+    Raises:
+        ValueError: If the lists differ in length or the match type is unknown.
+    """
+    if len(true_ents) != len(pred_ents):
+        raise ValueError(
+            f"true and predicted entity lists differ in length: {len(true_ents)} != {len(pred_ents)}"
+        )
+    # relaxed matching never counts an example without entities, so scoring is exact-only
+    eval_funcs = {"exact": partial(_exact_ner_evaluation, scoring=scoring), "relaxed": _relaxed_ner_evaluation}
+    if match_type not in eval_funcs:
+        raise ValueError(f"Unknown match_type method: {match_type}")
+
+    counts = [eval_funcs[match_type](t, p) for t, p in zip(true_ents, pred_ents)]
+    return np.array(counts, dtype=int).reshape(-1, 3)
+
+
+def count_lost_entities(source_ents: List[List[Entity]], substituted_ents: List[List[Entity]]) -> np.ndarray:
+    """Count, per sentence, the source entities missing from the substituted gold.
+
+    A lower bound: two source entities given one shared substitute count as one lost.
+
+    Args:
+        source_ents: The original test set's gold entities for each sentence.
+        substituted_ents: The substituted test set's gold entities for the same sentences.
+
+    Returns:
+        An integer array with, per sentence, the distinct source (text, label) pairs
+        minus the distinct substituted ones, floored at zero.
+
+    Raises:
+        ValueError: If the lists differ in length.
+    """
+    if len(source_ents) != len(substituted_ents):
+        raise ValueError(
+            f"source and substituted entity lists differ in length: {len(source_ents)} != {len(substituted_ents)}"
+        )
+
+    lost = [
+        len({(e["text"], e["label"]) for e in source}) - len({(e["text"], e["label"]) for e in substituted})
+        for source, substituted in zip(source_ents, substituted_ents)
+    ]
+    return np.maximum(np.array(lost, dtype=int), 0)
+
+
 def evaluate_ner_performance(
     true_ents: List[List[Entity]],
     pred_ents: List[List[Entity]],
     match_type: Union[
         Literal["exact"], Literal["relaxed"], Literal["overlap"]
     ] = "exact",
+    scoring: Scoring = "paper-scoring",
 ) -> Tuple[float, float, float]:
     """Evaluate named entity recognition performance.
 
@@ -186,6 +263,7 @@ def evaluate_ner_performance(
         true_ents: List of true entities for each example.
         pred_ents: List of predicted entities for each example.
         match_type: The evaluation method to use, either "exact", "relaxed" or "overlap".
+        scoring: How an example without entities counts in exact matching.
 
     Returns:
         The precision, recall, and F1 score.
@@ -204,15 +282,128 @@ def evaluate_ner_performance(
         p, r, f1 = p / len(true_ents), r / len(true_ents), f1 / len(true_ents)
         return p, r, f1
 
-    if match_type == "exact":
-        eval_func = _exact_ner_evaluation
-    elif match_type == "relaxed":
-        eval_func = _relaxed_ner_evaluation
+    tp, fp, fn = count_ner_matches(true_ents, pred_ents, match_type, scoring).sum(axis=0)
+    return compute_metrics(int(tp), int(fp), int(fn))
 
-    tp, fp, fn = 0, 0, 0
-    for true_ent, pred_ent in zip(true_ents, pred_ents):
-        _tp, _fp, _fn = eval_func(true_ent, pred_ent)
-        tp, fp, fn = tp + _tp, fp + _fp, fn + _fn
 
-    p, r, f1 = compute_metrics(tp, fp, fn)
-    return p, r, f1
+# ======================================
+# Significance tests
+# ======================================
+
+
+def _f1_from_counts(counts: np.ndarray) -> np.ndarray:
+    """F1 from per-sentence (tp, fp, fn) counts summed over the sentence axis, the second to last."""
+    tp, fp, fn = np.moveaxis(counts.sum(axis=-2), -1, 0)
+    denominator = 2 * tp + fp + fn
+    return np.divide(2 * tp, denominator, out=np.zeros(denominator.shape), where=denominator > 0)
+
+
+def bootstrap_f1(counts: np.ndarray, n: int = 1000, seed: int = 0) -> Tuple[float, float, float]:
+    """F1 with its percentile bootstrap 95% interval over resampled sentences.
+
+    Args:
+        counts: Per-sentence (tp, fp, fn), shape (sentences, 3), as `count_ner_matches` returns.
+        n: The number of resamples.
+        seed: The resampling seed; one seed draws the same sentences for every model.
+
+    Returns:
+        The F1 on all sentences and the interval's low and high ends.
+    """
+    def statistic(index, axis=-1):
+        return _f1_from_counts(counts[index])
+
+    result = stats.bootstrap(
+        (np.arange(len(counts)),), statistic, n_resamples=n, method="percentile", batch=RESAMPLE_BATCH, rng=seed
+    )
+    interval = result.confidence_interval
+    return float(_f1_from_counts(counts)), float(interval.low), float(interval.high)
+
+
+def paired_bootstrap(
+    counts_a: np.ndarray, counts_b: np.ndarray, n: int = 1000, seed: int = 0
+) -> Tuple[float, float, float]:
+    """The F1 difference of two models with its paired percentile bootstrap 95% interval.
+
+    Both models are scored on the same resampled sentences, so the interval is paired.
+
+    Args:
+        counts_a: Model a's per-sentence (tp, fp, fn), shape (sentences, 3).
+        counts_b: Model b's counts on the same sentences, in the same order.
+        n: The number of resamples.
+        seed: The resampling seed.
+
+    Returns:
+        F1 of a minus F1 of b on all sentences, and the interval's low and high ends.
+
+    Raises:
+        ValueError: If the two count arrays cover different numbers of sentences.
+    """
+    if counts_a.shape != counts_b.shape:
+        raise ValueError(f"count arrays differ in shape: {counts_a.shape} != {counts_b.shape}")
+
+    def statistic(index, axis=-1):
+        return _f1_from_counts(counts_a[index]) - _f1_from_counts(counts_b[index])
+
+    result = stats.bootstrap(
+        (np.arange(len(counts_a)),), statistic, n_resamples=n, method="percentile", batch=RESAMPLE_BATCH, rng=seed
+    )
+    interval = result.confidence_interval
+    difference = _f1_from_counts(counts_a) - _f1_from_counts(counts_b)
+    return float(difference), float(interval.low), float(interval.high)
+
+
+def permutation_test(counts_a: np.ndarray, counts_b: np.ndarray, n: int = 10000, seed: int = 0) -> float:
+    """Two-sided paired permutation p-value for the F1 difference of two models.
+
+    Each permutation swaps, sentence by sentence and with probability one half,
+    which model's counts the sentence contributes.
+
+    Args:
+        counts_a: Model a's per-sentence (tp, fp, fn), shape (sentences, 3).
+        counts_b: Model b's counts on the same sentences, in the same order.
+        n: The number of permutations.
+        seed: The permutation seed.
+
+    Returns:
+        The p-value, with SciPy's add-one correction for a randomized test.
+
+    Raises:
+        ValueError: If the two count arrays cover different numbers of sentences.
+    """
+    if counts_a.shape != counts_b.shape:
+        raise ValueError(f"count arrays differ in shape: {counts_a.shape} != {counts_b.shape}")
+
+    # index both models' sentences, so swapping a pair of indices swaps a sentence
+    stacked = np.concatenate([counts_a, counts_b])
+    index_a = np.arange(len(counts_a))
+    index_b = index_a + len(counts_a)
+
+    def statistic(index_x, index_y, axis=-1):
+        return _f1_from_counts(stacked[index_x]) - _f1_from_counts(stacked[index_y])
+
+    result = stats.permutation_test(
+        (index_a, index_b), statistic, permutation_type="samples", n_resamples=n, batch=RESAMPLE_BATCH, rng=seed
+    )
+    return float(result.pvalue)
+
+
+def holm(pvalues: List[float]) -> List[float]:
+    """Holm-adjusted p-values, in the input order.
+
+    The k-th smallest of m p-values is multiplied by m - k + 1, then made
+    non-decreasing in that order and capped at 1.
+
+    Args:
+        pvalues: The raw p-values of one family of tests.
+
+    Returns:
+        The adjusted p-values, one per input, in the input order.
+    """
+    m = len(pvalues)
+    adjusted = [0.0] * m
+    running_max = 0.0
+    for rank, index in enumerate(sorted(range(m), key=lambda i: pvalues[i])):
+        running_max = max(running_max, min(1.0, (m - rank) * pvalues[index]))
+        adjusted[index] = running_max
+
+    return adjusted

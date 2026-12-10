@@ -6,26 +6,7 @@ from anonipy.definitions import Entity
 from token_splitter import SpaCyTokenSplitter
 from utils.llm_label_generator import LLMLabelGenerator
 from src.utils.ollama_label_generator import OllamaLabelGenerator
-
-
-def get_true_entities(ner_ents: List[List], tokenized_text: List[str]) -> List[dict]:
-  """Returns a list of true entities for a given example."""
-
-  example_true_ents = []
-  for ent in ner_ents:
-    type = ent[2]
-    start = ent[0]
-    end = ent[1]
-    text = " ".join(tokenized_text[start:end + 1])
-    example_true_ents.append({"text": text, "label": type, "start_index": start, "end_index": end})
-
-  return example_true_ents
-
-
-def get_labels(entities: List[List]) -> List[str]:
-  """Returns a list of labels for a given example."""
-  
-  return list({ent[2] for ent in entities})
+from src.utils.evaluate import get_true_entities
 
 
 def generate_entities(true_ents: List[dict]) -> List[Entity]:

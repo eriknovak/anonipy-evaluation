@@ -1,0 +1,60 @@
+pair,dataset,test_set_a,test_set_b,clause,why
+synthetic-pii: gemma3-top vs llama3-8b,synthetic-pii,gemma3-top,llama3-8b,H1,the Gemma3 lead on Synthetic PII
+synthetic-pii: gemma3-top vs qwen2.5-14b,synthetic-pii,gemma3-top,qwen2.5-14b,H1,the Gemma3 lead on Synthetic PII
+synthetic-pii: gemma3-top vs qwen2.5-7b,synthetic-pii,gemma3-top,qwen2.5-7b,H1,the Gemma3 lead on Synthetic PII
+synthetic-pii: gemma3-top vs llama3.3-70b,synthetic-pii,gemma3-top,llama3.3-70b,H1,the Gemma3 lead on Synthetic PII
+synthetic-pii: gemma3-top vs olmo2-7b,synthetic-pii,gemma3-top,olmo2-7b,H1,the Gemma3 lead on Synthetic PII
+synthetic-pii: gemma3-top vs llama3.1-8b,synthetic-pii,gemma3-top,llama3.1-8b,H1,the Gemma3 lead on Synthetic PII
+synthetic-pii: gemma3-top vs llama3.2-3b,synthetic-pii,gemma3-top,llama3.2-3b,H1,the Gemma3 lead on Synthetic PII
+synthetic-pii: gemma3-top vs dolphin3-8b,synthetic-pii,gemma3-top,dolphin3-8b,H1,the Gemma3 lead on Synthetic PII
+synthetic-pii: gemma3-top vs llama3.2-1b,synthetic-pii,gemma3-top,llama3.2-1b,H1,the Gemma3 lead on Synthetic PII
+synthetic-pii: gemma3-top vs deepseek-r1-8b,synthetic-pii,gemma3-top,deepseek-r1-8b,H1,the Gemma3 lead on Synthetic PII
+synthetic-pii: gemma3-top vs mistral-openorca-7b,synthetic-pii,gemma3-top,mistral-openorca-7b,H1,the Gemma3 lead on Synthetic PII
+synthetic-pii: gemma3-top vs phi4-14b,synthetic-pii,gemma3-top,phi4-14b,H1,the Gemma3 lead on Synthetic PII
+synthetic-pii: gemma3-top vs smollm2-1.7b,synthetic-pii,gemma3-top,smollm2-1.7b,H1,the Gemma3 lead on Synthetic PII
+synthetic-pii: gemma3-top vs smollm2-360m,synthetic-pii,gemma3-top,smollm2-360m,H1,the Gemma3 lead on Synthetic PII
+synthetic-pii: gemma3-top vs mistral-7b,synthetic-pii,gemma3-top,mistral-7b,H1,the Gemma3 lead on Synthetic PII
+synthetic-pii: gemma3-top vs smollm2-135m,synthetic-pii,gemma3-top,smollm2-135m,H1,the Gemma3 lead on Synthetic PII
+synthetic-pii: gemma3-4b vs gemma3-12b,synthetic-pii,gemma3-4b,gemma3-12b,Q1,the paper reads the two Gemma3 models as on par
+conll2003: qwen2.5-7b vs qwen2.5-14b,conll2003,qwen2.5-7b,qwen2.5-14b,Q1,tied at 0.93 exact F1 on CoNLL-2003 in Table 1
+conll2003: qwen2.5-7b vs llama3.3-70b,conll2003,qwen2.5-7b,llama3.3-70b,Q1,tied at 0.93 exact F1 on CoNLL-2003 in Table 1
+conll2003: qwen2.5-7b vs gemma3-4b,conll2003,qwen2.5-7b,gemma3-4b,Q1,tied at 0.93 exact F1 on CoNLL-2003 in Table 1
+conll2003: qwen2.5-14b vs llama3.3-70b,conll2003,qwen2.5-14b,llama3.3-70b,Q1,tied at 0.93 exact F1 on CoNLL-2003 in Table 1
+conll2003: qwen2.5-14b vs gemma3-4b,conll2003,qwen2.5-14b,gemma3-4b,Q1,tied at 0.93 exact F1 on CoNLL-2003 in Table 1
+conll2003: llama3.3-70b vs gemma3-4b,conll2003,llama3.3-70b,gemma3-4b,Q1,tied at 0.93 exact F1 on CoNLL-2003 in Table 1
+synthetic-pii: gemma3-4b vs original,synthetic-pii,gemma3-4b,original,Q1,the paper compares each model with the original test set
+synthetic-pii: gemma3-12b vs original,synthetic-pii,gemma3-12b,original,Q1,the paper compares each model with the original test set
+synthetic-pii: llama3-8b vs original,synthetic-pii,llama3-8b,original,Q1,the paper compares each model with the original test set
+synthetic-pii: qwen2.5-14b vs original,synthetic-pii,qwen2.5-14b,original,Q1,the paper compares each model with the original test set
+synthetic-pii: qwen2.5-7b vs original,synthetic-pii,qwen2.5-7b,original,Q1,the paper compares each model with the original test set
+synthetic-pii: llama3.3-70b vs original,synthetic-pii,llama3.3-70b,original,Q1,the paper compares each model with the original test set
+synthetic-pii: olmo2-7b vs original,synthetic-pii,olmo2-7b,original,Q1,the paper compares each model with the original test set
+synthetic-pii: llama3.1-8b vs original,synthetic-pii,llama3.1-8b,original,Q1,the paper compares each model with the original test set
+synthetic-pii: llama3.2-3b vs original,synthetic-pii,llama3.2-3b,original,Q1,the paper compares each model with the original test set
+synthetic-pii: dolphin3-8b vs original,synthetic-pii,dolphin3-8b,original,Q1,the paper compares each model with the original test set
+synthetic-pii: llama3.2-1b vs original,synthetic-pii,llama3.2-1b,original,Q1,the paper compares each model with the original test set
+synthetic-pii: deepseek-r1-8b vs original,synthetic-pii,deepseek-r1-8b,original,Q1,the paper compares each model with the original test set
+synthetic-pii: mistral-openorca-7b vs original,synthetic-pii,mistral-openorca-7b,original,Q1,the paper compares each model with the original test set
+synthetic-pii: phi4-14b vs original,synthetic-pii,phi4-14b,original,Q1,the paper compares each model with the original test set
+synthetic-pii: smollm2-1.7b vs original,synthetic-pii,smollm2-1.7b,original,Q1,the paper compares each model with the original test set
+synthetic-pii: smollm2-360m vs original,synthetic-pii,smollm2-360m,original,Q1,the paper compares each model with the original test set
+synthetic-pii: mistral-7b vs original,synthetic-pii,mistral-7b,original,Q1,the paper compares each model with the original test set
+synthetic-pii: smollm2-135m vs original,synthetic-pii,smollm2-135m,original,Q1,the paper compares each model with the original test set
+conll2003: qwen2.5-7b vs original,conll2003,qwen2.5-7b,original,Q1,the paper compares each model with the original test set
+conll2003: qwen2.5-14b vs original,conll2003,qwen2.5-14b,original,Q1,the paper compares each model with the original test set
+conll2003: llama3.3-70b vs original,conll2003,llama3.3-70b,original,Q1,the paper compares each model with the original test set
+conll2003: gemma3-4b vs original,conll2003,gemma3-4b,original,Q1,the paper compares each model with the original test set
+conll2003: gemma3-12b vs original,conll2003,gemma3-12b,original,Q1,the paper compares each model with the original test set
+conll2003: llama3-8b vs original,conll2003,llama3-8b,original,Q1,the paper compares each model with the original test set
+conll2003: llama3.2-3b vs original,conll2003,llama3.2-3b,original,Q1,the paper compares each model with the original test set
+conll2003: llama3.1-8b vs original,conll2003,llama3.1-8b,original,Q1,the paper compares each model with the original test set
+conll2003: olmo2-7b vs original,conll2003,olmo2-7b,original,Q1,the paper compares each model with the original test set
+conll2003: dolphin3-8b vs original,conll2003,dolphin3-8b,original,Q1,the paper compares each model with the original test set
+conll2003: deepseek-r1-8b vs original,conll2003,deepseek-r1-8b,original,Q1,the paper compares each model with the original test set
+conll2003: llama3.2-1b vs original,conll2003,llama3.2-1b,original,Q1,the paper compares each model with the original test set
+conll2003: mistral-openorca-7b vs original,conll2003,mistral-openorca-7b,original,Q1,the paper compares each model with the original test set
+conll2003: phi4-14b vs original,conll2003,phi4-14b,original,Q1,the paper compares each model with the original test set
+conll2003: mistral-7b vs original,conll2003,mistral-7b,original,Q1,the paper compares each model with the original test set
+conll2003: smollm2-1.7b vs original,conll2003,smollm2-1.7b,original,Q1,the paper compares each model with the original test set
+conll2003: smollm2-360m vs original,conll2003,smollm2-360m,original,Q1,the paper compares each model with the original test set
+conll2003: smollm2-135m vs original,conll2003,smollm2-135m,original,Q1,the paper compares each model with the original test set
