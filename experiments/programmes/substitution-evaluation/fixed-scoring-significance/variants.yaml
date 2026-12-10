@@ -1,0 +1,9 @@
+variants:
+  paper-scoring:
+    round: R1
+    what: the paper's GLiNER evaluation, with the exact matcher counting examples without entities as matches
+  fixed-scoring:
+    round: R1
+    parent: paper-scoring
+    what: the same evaluator and test sets, with exact matching that counts nothing for examples without entities
+    changes: {exact_match_empty_examples: ignored}

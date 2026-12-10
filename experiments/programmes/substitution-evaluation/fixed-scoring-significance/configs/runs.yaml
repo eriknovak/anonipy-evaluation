@@ -1,0 +1,177 @@
+# Each paper row of Table 1 (and appendix Tables 6 and 7) mapped to the stored run behind it.
+#
+# id: the paper's model ID; "original" is the unsubstituted test set
+# framework: ollama or transformers (Hugging Face), as the paper's model table states
+# run: the stored run's name, as its replacement file or results entry names it
+# replacements: the stored replacement file, relative to the repository root
+# stored: the stored aggregate scores file and the entry that holds this run
+#   (key: the field that names the entry, value: its value)
+# paper: Table 1 / appendix values, exact and relaxed precision, recall and F1, two decimals
+# note: why a run was chosen when another stored run matches the paper equally
+# label_filters: the gold label filters each test set is predicted under; "none" keeps every
+#   label, "synthetic-pii" keeps the Synthetic PII label list, as the paper's overall path did (D7)
+# test sets: the first author's files, copied as data/experiments/fixed-scoring-significance/raw/<dataset>-test-sets/<id>.json
+
+datasets:
+  synthetic-pii:
+    evaluator: models/E3-JSI/checkpoint-265
+    label_filters: [none]
+    rows:
+      - {id: original, framework: transformers, run: original,
+         stored: {file: results/transformers/E3-JSI/llms/attr/original_results.json, key: language, value: All},
+         paper: [0.75, 0.77, 0.76, 0.78, 0.79, 0.78]}
+      - {id: gemma3-4b, framework: ollama, run: gemma3_4b,
+         replacements: results/ollama/E3-JSI/gemma3_4b/replacements.json,
+         stored: {file: results/ollama/E3-JSI/gemma3_4b/results.json, key: language, value: All},
+         paper: [0.78, 0.84, 0.81, 0.80, 0.86, 0.83]}
+      - {id: gemma3-12b, framework: ollama, run: gemma3_12b,
+         replacements: results/ollama/E3-JSI/gemma3_12b/replacements.json,
+         stored: {file: results/ollama/E3-JSI/gemma3_12b/results.json, key: language, value: All},
+         paper: [0.78, 0.84, 0.81, 0.80, 0.86, 0.83]}
+      - {id: llama3-8b, framework: transformers, run: llm7_repl,
+         replacements: results/transformers/E3-JSI/replacements/llm7_repl.json,
+         stored: {file: results/transformers/E3-JSI/llms/attr/llm7_results.json, key: language, value: All},
+         paper: [0.76, 0.81, 0.78, 0.78, 0.83, 0.80],
+         note: the paper marks it quantized, but the stored file name carries no quantization tag}
+      - {id: qwen2.5-14b, framework: ollama, run: qwen2.5_14b,
+         replacements: results/ollama/E3-JSI/qwen2.5_14b/replacements.json,
+         stored: {file: results/ollama/E3-JSI/qwen2.5_14b/results.json, key: language, value: All},
+         paper: [0.75, 0.82, 0.78, 0.77, 0.84, 0.80]}
+      - {id: qwen2.5-7b, framework: transformers, run: llm9_repl,
+         replacements: results/transformers/E3-JSI/replacements/llm9_repl.json,
+         stored: {file: results/transformers/E3-JSI/llms/attr/llm9_results.json, key: language, value: All},
+         paper: [0.75, 0.80, 0.78, 0.77, 0.83, 0.80]}
+      - {id: llama3.3-70b, framework: ollama, run: llama3.3,
+         replacements: results/ollama/E3-JSI/llama3.3/replacements.json,
+         stored: {file: results/ollama/E3-JSI/llama3.3/results.json, key: language, value: All},
+         paper: [0.74, 0.81, 0.77, 0.76, 0.83, 0.79]}
+      - {id: olmo2-7b, framework: ollama, run: olmo2,
+         replacements: results/ollama/E3-JSI/olmo2/replacements.json,
+         stored: {file: results/ollama/E3-JSI/olmo2/results.json, key: language, value: All},
+         paper: [0.74, 0.79, 0.76, 0.76, 0.81, 0.78]}
+      - {id: llama3.1-8b, framework: ollama, run: llama3.1_8b,
+         replacements: results/ollama/E3-JSI/llama3.1_8b/replacements.json,
+         stored: {file: results/ollama/E3-JSI/llama3.1_8b/results.json, key: language, value: All},
+         paper: [0.71, 0.78, 0.74, 0.72, 0.80, 0.76]}
+      - {id: llama3.2-3b, framework: transformers, run: llm6_repl,
+         replacements: results/transformers/E3-JSI/replacements/llm6_repl.json,
+         stored: {file: results/transformers/E3-JSI/llms/attr/llm6_results.json, key: language, value: All},
+         paper: [0.70, 0.77, 0.73, 0.71, 0.79, 0.75]}
+      - {id: dolphin3-8b, framework: ollama, run: dolphin3,
+         replacements: results/ollama/E3-JSI/dolphin3/replacements.json,
+         stored: {file: results/ollama/E3-JSI/dolphin3/results.json, key: language, value: All},
+         paper: [0.64, 0.74, 0.69, 0.66, 0.76, 0.70]}
+      - {id: llama3.2-1b, framework: transformers, run: llm4_repl,
+         replacements: results/transformers/E3-JSI/replacements/llm4_repl.json,
+         stored: {file: results/transformers/E3-JSI/llms/attr/llm4_results.json, key: language, value: All},
+         paper: [0.57, 0.66, 0.61, 0.58, 0.68, 0.63]}
+      - {id: deepseek-r1-8b, framework: ollama, run: deepseek-r1,
+         replacements: results/ollama/E3-JSI/deepseek-r1/replacements.json,
+         stored: {file: results/ollama/E3-JSI/deepseek-r1/results.json, key: language, value: All},
+         paper: [0.55, 0.66, 0.60, 0.56, 0.68, 0.62]}
+      - {id: mistral-openorca-7b, framework: ollama, run: mistral-openorca,
+         replacements: results/ollama/E3-JSI/mistral-openorca/replacements.json,
+         stored: {file: results/ollama/E3-JSI/mistral-openorca/results.json, key: language, value: All},
+         paper: [0.53, 0.65, 0.59, 0.54, 0.66, 0.59]}
+      - {id: phi4-14b, framework: ollama, run: phi4,
+         replacements: results/ollama/E3-JSI/phi4/replacements.json,
+         stored: {file: results/ollama/E3-JSI/phi4/results.json, key: language, value: All},
+         paper: [0.49, 0.66, 0.56, 0.50, 0.68, 0.58]}
+      - {id: smollm2-1.7b, framework: transformers, run: llm1_repl,
+         replacements: results/transformers/E3-JSI/replacements/llm1_repl.json,
+         stored: {file: results/transformers/E3-JSI/llms/attr/llm1_results.json, key: language, value: All},
+         paper: [0.50, 0.56, 0.53, 0.51, 0.58, 0.54]}
+      - {id: smollm2-360m, framework: transformers, run: llm3_repl,
+         replacements: results/transformers/E3-JSI/replacements/llm3_repl.json,
+         stored: {file: results/transformers/E3-JSI/llms/attr/llm3_results.json, key: language, value: All},
+         paper: [0.27, 0.34, 0.30, 0.27, 0.35, 0.31]}
+      - {id: mistral-7b, framework: transformers, run: llm10_repl,
+         replacements: results/transformers/E3-JSI/replacements/llm10_repl.json,
+         stored: {file: results/transformers/E3-JSI/llms/attr/llm10_results.json, key: language, value: All},
+         paper: [0.23, 0.37, 0.29, 0.24, 0.38, 0.29]}
+      - {id: smollm2-135m, framework: transformers, run: llm2_repl,
+         replacements: results/transformers/E3-JSI/replacements/llm2_repl.json,
+         stored: {file: results/transformers/E3-JSI/llms/attr/llm2_results.json, key: language, value: All},
+         paper: [0.02, 0.03, 0.03, 0.02, 0.03, 0.03]}
+
+  conll2003:
+    evaluator: models/conll2003/checkpoint-1392
+    label_filters: [synthetic-pii, none]
+    rows:
+      - {id: original, framework: transformers, run: original,
+         stored: {file: results/transformers/conll2003/checkpoints.json, key: checkpoint, value: 1392},
+         paper: [0.95, 0.95, 0.95, 0.96, 0.96, 0.96]}
+      - {id: qwen2.5-7b, framework: transformers, run: llm9_repl,
+         replacements: results/transformers/conll2003/replacements/llm9_repl.json,
+         stored: {file: results/transformers/conll2003/results.json, key: LLM, value: Qwen/Qwen2.5-7B-Instruct},
+         paper: [0.93, 0.94, 0.93, 0.94, 0.95, 0.94]}
+      - {id: qwen2.5-14b, framework: ollama, run: qwen2.5_14b,
+         replacements: results/ollama/conll2003/replacements/qwen2.5_14b.json,
+         stored: {file: results/ollama/conll2003/results.json, key: LLM, value: "qwen2.5:14b"},
+         paper: [0.93, 0.94, 0.93, 0.94, 0.95, 0.94]}
+      - {id: llama3.3-70b, framework: ollama, run: llama3.3,
+         replacements: results/ollama/conll2003/replacements/llama3.3.json,
+         stored: {file: results/ollama/conll2003/results.json, key: LLM, value: "llama3.3:70b-instruct-q2_K"},
+         paper: [0.92, 0.93, 0.93, 0.93, 0.94, 0.94]}
+      - {id: gemma3-4b, framework: ollama, run: gemma3_4b,
+         replacements: results/ollama/conll2003/replacements/gemma3_4b.json,
+         stored: {file: results/ollama/conll2003/results.json, key: LLM, value: "gemma3:4b"},
+         paper: [0.93, 0.92, 0.93, 0.94, 0.94, 0.94]}
+      - {id: gemma3-12b, framework: ollama, run: gemma3_12b,
+         replacements: results/ollama/conll2003/replacements/gemma3_12b.json,
+         stored: {file: results/ollama/conll2003/results.json, key: LLM, value: "gemma3:12b"},
+         paper: [0.92, 0.92, 0.92, 0.93, 0.93, 0.93]}
+      - {id: llama3-8b, framework: transformers, run: llm7_repl,
+         replacements: results/transformers/conll2003/replacements/llm7_repl.json,
+         stored: {file: results/transformers/conll2003/results.json, key: LLM, value: "meta-llama/Meta-Llama-3-8B-Instruct --use_quant"},
+         paper: [0.90, 0.92, 0.91, 0.92, 0.93, 0.92],
+         note: the Ollama llama3:8b run matches the paper equally; the paper's model table names Hugging Face}
+      - {id: llama3.2-3b, framework: transformers, run: llm6_repl,
+         replacements: results/transformers/conll2003/replacements/llm6_repl.json,
+         stored: {file: results/transformers/conll2003/results.json, key: LLM, value: meta-llama/Llama-3.2-3B-Instruct},
+         paper: [0.89, 0.91, 0.90, 0.90, 0.93, 0.91],
+         note: the quantized run matches the paper equally; the paper's model table says not quantized}
+      - {id: llama3.1-8b, framework: transformers, run: llm8_repl,
+         replacements: results/transformers/conll2003/replacements/llm8_repl.json,
+         stored: {file: results/transformers/conll2003/results.json, key: LLM, value: "meta-llama/Llama-3.1-8B-Instruct --use_quant"},
+         paper: [0.88, 0.91, 0.89, 0.89, 0.92, 0.90]}
+      - {id: olmo2-7b, framework: ollama, run: olmo2,
+         replacements: results/ollama/conll2003/replacements/olmo2.json,
+         stored: {file: results/ollama/conll2003/results.json, key: LLM, value: olmo2},
+         paper: [0.87, 0.89, 0.88, 0.88, 0.90, 0.89]}
+      - {id: dolphin3-8b, framework: ollama, run: dolphin3,
+         replacements: results/ollama/conll2003/replacements/dolphin3.json,
+         stored: {file: results/ollama/conll2003/results.json, key: LLM, value: dolphin3},
+         paper: [0.74, 0.82, 0.78, 0.75, 0.83, 0.79]}
+      - {id: deepseek-r1-8b, framework: ollama, run: deepseek-r1,
+         replacements: results/ollama/conll2003/replacements/deepseek-r1.json,
+         stored: {file: results/ollama/conll2003/results.json, key: LLM, value: "deepseek-r1:8b"},
+         paper: [0.73, 0.80, 0.76, 0.74, 0.81, 0.77]}
+      - {id: llama3.2-1b, framework: transformers, run: llm4_repl,
+         replacements: results/transformers/conll2003/replacements/llm4_repl.json,
+         stored: {file: results/transformers/conll2003/results.json, key: LLM, value: meta-llama/Llama-3.2-1B-Instruct},
+         paper: [0.68, 0.77, 0.72, 0.69, 0.78, 0.73]}
+      - {id: mistral-openorca-7b, framework: ollama, run: mistral-openorca,
+         replacements: results/ollama/conll2003/replacements/mistral-openorca.json,
+         stored: {file: results/ollama/conll2003/results.json, key: LLM, value: mistral-openorca},
+         paper: [0.60, 0.69, 0.64, 0.61, 0.70, 0.65]}
+      - {id: phi4-14b, framework: ollama, run: phi4,
+         replacements: results/ollama/conll2003/replacements/phi4.json,
+         stored: {file: results/ollama/conll2003/results.json, key: LLM, value: phi4},
+         paper: [0.54, 0.73, 0.62, 0.54, 0.74, 0.63]}
+      - {id: mistral-7b, framework: transformers, run: llm10_repl,
+         replacements: results/transformers/conll2003/replacements/llm10_repl.json,
+         stored: {file: results/transformers/conll2003/results.json, key: LLM, value: mistralai/Mistral-7B-Instruct-v0.3},
+         paper: [0.48, 0.64, 0.55, 0.49, 0.65, 0.56]}
+      - {id: smollm2-1.7b, framework: transformers, run: llm1_repl,
+         replacements: results/transformers/conll2003/replacements/llm1_repl.json,
+         stored: {file: results/transformers/conll2003/results.json, key: LLM, value: HuggingFaceTB/SmolLM2-1.7B-Instruct},
+         paper: [0.50, 0.62, 0.55, 0.50, 0.62, 0.56]}
+      - {id: smollm2-360m, framework: transformers, run: llm3_repl,
+         replacements: results/transformers/conll2003/replacements/llm3_repl.json,
+         stored: {file: results/transformers/conll2003/results.json, key: LLM, value: HuggingFaceTB/SmolLM2-360M-Instruct},
+         paper: [0.31, 0.41, 0.35, 0.31, 0.42, 0.35]}
+      - {id: smollm2-135m, framework: transformers, run: llm2_repl,
+         replacements: results/transformers/conll2003/replacements/llm2_repl.json,
+         stored: {file: results/transformers/conll2003/results.json, key: LLM, value: HuggingFaceTB/SmolLM2-135M-Instruct},
+         paper: [0.01, 0.01, 0.01, 0.00, 0.01, 0.00]}

@@ -3,16 +3,24 @@ ipywidgets>=7.5
 notebook
 # analysis
 numpy
+# rng= in bootstrap and permutation_test
+scipy>=1.15
 pandas
 spacy
 torch
 lightning
 transformers
 datasets
+gliner
 matplotlib
 datachart
 anonipy
 # utility
 python-dotenv
 tqdm
+pyyaml
+mlflow
+pytest
 black
+# figures through experiments/tools/create_assets.py
+datachart>=1.2
