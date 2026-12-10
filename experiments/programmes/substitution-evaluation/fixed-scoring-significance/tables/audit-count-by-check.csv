@@ -1,6 +1,6 @@
 check,count,expected,note
 rows shared between splits,,0,"the checkpoints' training splits stayed with the first author, so overlap was not counted"
 fewest rows per cell,80,,the smallest language cell of Synthetic PII
-fewest seeds per configuration,1,1,"GLiNER inference is deterministic, one run per test set and label filter"
-tracked runs,57,57,"19 Synthetic PII test sets, 19 CoNLL-2003 test sets under two label filters"
-scratch runs,0,,
+fewest seeds per configuration,1,1,"asserted, not counted: GLiNER inference is deterministic, one run per test set and filter"
+tracked runs,57,57,one per test set and label filter in the run map
+scratch runs,10,,smoke runs; no table reads them

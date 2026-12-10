@@ -14,7 +14,9 @@ Example:
 import csv
 import json
 import os
+import shutil
 import sys
+import tempfile
 from collections import Counter
 from functools import lru_cache
 from pathlib import Path
@@ -22,7 +24,7 @@ from statistics import mean
 
 import mlflow
 import yaml
-from datachart.charts import BarChart, ForestChart
+from datachart.charts import BoxPlot, ForestChart
 
 EXPERIMENTS = next(p for p in Path(__file__).resolve().parents if p.name == "experiments")
 TOOLS = EXPERIMENTS / "tools"
@@ -297,8 +299,8 @@ def substituted_statistics_rows(runs: list) -> list:
 
 
 @lru_cache(maxsize=None)
-def tracked_run_ids() -> dict:
-    """The MLflow id of the latest finished tracked run per (dataset, test set, label filter).
+def finished_child_runs(tier: str):
+    """The finished R1 child runs of one tier, oldest first, as an MLflow runs table.
 
     Raises:
         KeyError: If MLFLOW_TRACKING_URI is not set.
@@ -306,10 +308,16 @@ def tracked_run_ids() -> dict:
     mlflow.set_tracking_uri(os.environ["MLFLOW_TRACKING_URI"])
     runs = mlflow.search_runs(
         experiment_names=[MLFLOW_EXPERIMENT],
-        filter_string="tags.tier = 'tracked' and tags.round = 'R1' and attributes.status = 'FINISHED'",
+        filter_string=f"tags.tier = '{tier}' and tags.round = 'R1' and attributes.status = 'FINISHED'",
         order_by=["attributes.start_time ASC"],
     )
-    children = runs[runs["params.id"].notna()]
+    return runs[runs["params.id"].notna()] if len(runs) else runs
+
+
+@lru_cache(maxsize=None)
+def tracked_run_ids() -> dict:
+    """The MLflow id of the latest finished tracked run per (dataset, test set, label filter)."""
+    children = finished_child_runs("tracked")
     return {
         (row["params.dataset"], row["params.id"], row["params.label_filter"]): row["run_id"]
         for _, row in children.iterrows()
@@ -323,15 +331,15 @@ def predictions_path(dataset: str, label_filter: str, run_id: str, tier: str = "
 
 @lru_cache(maxsize=None)
 def saved_predictions(dataset: str, label_filter: str, run_id: str):
-    """A tracked run's sentence records for one test set, or None while the file is missing.
+    """A tracked run's sentence records for one test set.
 
     Raises:
+        FileNotFoundError: If the tracked predictions file is missing.
         ValueError: If the file holds fewer or more sentences than the test set.
     """
     path = predictions_path(dataset, label_filter, run_id)
     if not path.exists():
-        print(f"  missing predictions: {path.relative_to(REPO_DIR)}")
-        return None
+        raise FileNotFoundError(f"tracked predictions missing: {path.relative_to(REPO_DIR)}")
 
     # a truncated file comes from a stopped run
     sentences = load_sentences(path)
@@ -367,8 +375,6 @@ def reproduction_rows(runs: list) -> list:
         stored = stored_scores(run)
         for label_filter in run["label_filters"]:
             sentences = saved_predictions(run["dataset"], label_filter, run["id"])
-            if sentences is None:
-                continue
 
             scores = flat_scores(sentences, "paper-scoring")
             max_gap = max(abs(scores[c] - run["paper"][c]) for c in PAPER_COLUMNS)
@@ -411,8 +417,6 @@ def scoring_fix_rows(runs: list, passing: set) -> list:
             continue
         for label_filter in run["label_filters"]:
             sentences = saved_predictions(run["dataset"], label_filter, run["id"])
-            if sentences is None:
-                continue
 
             paper_f1 = flat_scores(sentences, "paper-scoring")["exact_f1"]
             fixed_f1 = flat_scores(sentences, "fixed-scoring")["exact_f1"]
@@ -503,8 +507,6 @@ def dropped_entity_rows(runs: list, passing: set) -> list:
             continue
         source = saved_predictions(run["dataset"], FIXED_LABEL_FILTER, "original")
         sentences = saved_predictions(run["dataset"], FIXED_LABEL_FILTER, run["id"])
-        if source is None or sentences is None:
-            continue
 
         # count the matches and the lost entities per sentence
         source_gold, gold = [s["gold"] for s in source], [s["gold"] for s in sentences]
@@ -543,8 +545,6 @@ def top_gemma3(passing: set):
         if ("synthetic-pii", run_id) not in passing:
             continue
         sentences = saved_predictions("synthetic-pii", FIXED_LABEL_FILTER, run_id)
-        if sentences is None:
-            return None
         scores = flat_scores(sentences, "fixed-scoring")
         scored.append((round(scores["exact_f1"], 3), scores["relaxed_f1"], run_id))
 
@@ -575,15 +575,10 @@ def pairwise_test_rows(pairs: list, passing: set) -> list:
                "test_set_a": run_a, "test_set_b": run_b}
 
         # a pair left out by the table 1 check is listed untested
-        fails = [run for run in [run_a, run_b] if run and (pair["dataset"], run) not in passing]
-        has_predictions = all(
-            run and saved_predictions(pair["dataset"], FIXED_LABEL_FILTER, run) is not None for run in [run_a, run_b]
-        )
-        if fails and has_predictions:
+        fails = [run or "top Gemma3" for run in [run_a, run_b] if run is None or (pair["dataset"], run) not in passing]
+        if fails:
             rows.append({**row, "exact_f1_difference": None, "ci_low": None, "ci_high": None, "p": None,
                          "left_out": f"fails the Table 1 check: {', '.join(fails)}"})
-            continue
-        if not has_predictions:
             continue
 
         sentences_a = saved_predictions(pair["dataset"], FIXED_LABEL_FILTER, run_a)
@@ -600,11 +595,8 @@ def pairwise_test_rows(pairs: list, passing: set) -> list:
             "left_out": "",
         })
 
-    # holm over the whole family only, or a missing pair would shrink it
-    complete = len(rows) == len(pairs)
-    adjusted = holm([1.0 if row["p"] is None else row["p"] for row in rows]) if complete else [None] * len(rows)
-    if not complete:
-        print(f"pairwise-tests: {len(rows)} of {len(pairs)} pairs present, Holm-adjusted p left empty")
+    # holm over the whole family, a left-out pair entering with p = 1 (D6)
+    adjusted = holm([1.0 if row["p"] is None else row["p"] for row in rows])
     for row, p_holm in zip(rows, adjusted):
         p_holm = None if row["p"] is None else p_holm
         row["p_holm"] = p_holm
@@ -628,8 +620,6 @@ def language_rows(runs: list, passing: set) -> list:
         if run["dataset"] != "synthetic-pii" or (run["dataset"], run["id"]) not in passing:
             continue
         sentences = saved_predictions(run["dataset"], FIXED_LABEL_FILTER, run["id"])
-        if sentences is None:
-            continue
 
         counts = fixed_exact_counts(sentences)
         languages = [s["language"] for s in sentences]
@@ -777,7 +767,7 @@ def clause_reading_rows(pairs_tested: list, scoring_fix: list, languages: list, 
     return rows
 
 
-def audit_rows(languages: list) -> list:
+def audit_rows(runs: list, languages: list) -> list:
     """The counts the clause critique checks for leakage, thin cells and seeds (tables.md, audit table)."""
     run_ids = tracked_run_ids()
     return [
@@ -786,10 +776,11 @@ def audit_rows(languages: list) -> list:
         {"check": "fewest rows per cell", "count": min((r["sentences"] for r in languages), default=None),
          "expected": None, "note": "the smallest language cell of Synthetic PII"},
         {"check": "fewest seeds per configuration", "count": 1, "expected": 1,
-         "note": "GLiNER inference is deterministic, one run per test set and label filter"},
-        {"check": "tracked runs", "count": len(run_ids), "expected": 57,
-         "note": "19 Synthetic PII test sets, 19 CoNLL-2003 test sets under two label filters"},
-        {"check": "scratch runs", "count": 0, "expected": None, "note": ""},
+         "note": "asserted, not counted: GLiNER inference is deterministic, one run per test set and filter"},
+        {"check": "tracked runs", "count": len(run_ids), "expected": sum(len(r["label_filters"]) for r in runs),
+         "note": "one per test set and label filter in the run map"},
+        {"check": "scratch runs", "count": len(finished_child_runs("scratch")), "expected": None,
+         "note": "smoke runs; no table reads them"},
     ]
 
 
@@ -835,6 +826,8 @@ def draw_h1_figure(strict: list, all_sets: list) -> None:
             xlabel=f"{top} minus model, fixed exact F1",
             ylabel="model",
             xmin=-0.05,
+            # clip the axis so the small gaps stay readable; the value column keeps the rest
+            xmax=0.30,
             vlines={"x": 0},
             show_values=True,
             values_title="Difference [95% CI], Holm p",
@@ -846,44 +839,53 @@ def draw_h1_figure(strict: list, all_sets: list) -> None:
 
 
 def draw_dataset_figure() -> None:
-    """The Synthetic PII test sentences per language, from the statistics table."""
-    rows = original_statistics_rows("synthetic-pii")
+    """The spread of entities per sentence in each language of Synthetic PII, by median."""
+    examples = load_test_set("synthetic-pii", "original")
+    records = [{"label": e["language"], "value": len(e["ner"])} for e in examples]
 
     def build():
-        return BarChart(
-            data=[{"label": r["language"], "y": r["entities"]} for r in rows],
-            title="Synthetic PII entities per language",
+        return BoxPlot(
+            data=records,
+            title="Synthetic PII entities per sentence",
             xlabel="language",
-            ylabel="entities (count)",
+            ylabel="entities per sentence (count)",
             sort="descending",
             figsize=ONE_COLUMN,
         )
 
-    save_figure(build, FIGURES_DIR / "dataset-synthetic-pii-entities-by-language.svg")
+    save_figure(build, FIGURES_DIR / "dataset-synthetic-pii-entities-per-sentence-by-language.svg")
 
 
 def save_table(rows: list, name: str) -> None:
-    """Write rows to tables/<name>.csv and check it under the table rules, or say there are none yet.
+    """Check rows under the table rules, then write them to tables/<name>.csv.
+
+    The shared writer in table_rules has no exemption from the naming rule, which the
+    tables the pre-registered clauses name need, so this one writes a scratch copy,
+    checks it, and only then replaces the table.
 
     Raises:
-        ValueError: If the written table breaks a rule, the naming rule aside for a pre-registered name.
+        ValueError: If the table breaks a rule, the naming rule aside for a pre-registered name.
     """
     if not rows:
-        print(f"{name}: no rows yet, table not written")
+        print(f"{name}: no rows, table not written")
         return
 
-    # write the table
-    path = TABLES_DIR / f"{name}.csv"
-    TABLES_DIR.mkdir(exist_ok=True)
-    with open(path, "w", newline="", encoding="utf8") as f:
-        writer = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator="\n")
-        writer.writeheader()
-        writer.writerows(rows)
+    # write a scratch copy under the same file name and check it
+    with tempfile.TemporaryDirectory() as folder:
+        # the table check reads the folder name, so the scratch folder is tables/ too
+        scratch = Path(folder) / TABLES_DIR.name / f"{name}.csv"
+        scratch.parent.mkdir()
+        with open(scratch, "w", newline="", encoding="utf8") as f:
+            writer = csv.DictWriter(f, fieldnames=list(rows[0]), lineterminator="\n")
+            writer.writeheader()
+            writer.writerows(rows)
+        breaches = [b for b in check_table(scratch) if not (b.rule == "TAB-001" and name in PREREGISTERED_TABLES)]
+        if breaches:
+            raise ValueError(f"table {name}.csv breaks {len(breaches)} rules: " + "; ".join(map(str, breaches)))
 
-    # check it
-    breaches = [b for b in check_table(path) if not (b.rule == "TAB-001" and name in PREREGISTERED_TABLES)]
-    if breaches:
-        raise ValueError(f"table {path} breaks {len(breaches)} rules: " + "; ".join(map(str, breaches)))
+        # replace the table
+        TABLES_DIR.mkdir(exist_ok=True)
+        shutil.copyfile(scratch, TABLES_DIR / f"{name}.csv")
     print(f"{name}: {len(rows)} rows")
 
 
@@ -917,7 +919,6 @@ def main():
     passing = passing_test_sets(reproduction)
 
     # size the exact-F1 inflation of the scoring bug (Q2)
-
     scoring_fix = scoring_fix_rows(runs, passing)
     save_table(scoring_fix, "scoring-fix-delta")
 
@@ -939,7 +940,7 @@ def main():
 
     # the standard tables and the figures the record reads
     save_table(clause_reading_rows(strict, scoring_fix, languages, dropped), "clause-readings")
-    save_table(audit_rows(languages), "audit-count-by-check")
+    save_table(audit_rows(runs, languages), "audit-count-by-check")
     FIGURES_DIR.mkdir(exist_ok=True)
     draw_h1_figure(strict, all_sets)
     draw_dataset_figure()

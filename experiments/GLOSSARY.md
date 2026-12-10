@@ -27,13 +27,17 @@ term; never remove one a record still uses.
 
 ## Statistics
 
-- **Bootstrap interval** (bootstrap CI): the range of a score over many test sets resampled with replacement; the 95% interval holds the middle 95% of them.
+- **Bootstrap interval** (bootstrap CI, bootstrap): the range of a score over many test sets resampled with replacement; the 95% interval holds the middle 95% of them.
 - **Permutation test**: a test that swaps two systems' outputs at random, sentence by sentence, to see how often a gap this large arises by chance.
 - **Holm correction**: a step-down adjustment of p-values that keeps the chance of any false difference at the chosen level when many pairs are tested.
+- **Percentile**: the value below which a given share of a distribution falls; the 95th percentile is exceeded by 5% of values.
 - **q05, q50, q95** (q05, q50, q95): the 5th, 50th (median) and 95th percentiles of a distribution.
 
 ## Entity substitution
 
+- **Source entity**: an entity of the original test set, before a language model replaced it; one source text maps to one substitute in a replacement file.
+- **Silver labels**: labels produced by a model or a script rather than checked by people; gold labels are the ones a test set treats as correct.
+- **PII** (personally identifiable information): data that identifies a person, such as a name, address or date of birth; Synthetic PII is a test set of made-up sentences holding such data.
 - **GLiNER**: a named-entity recognition model that finds spans of whatever entity labels its prompt names; the records score fine-tuned GLiNER checkpoints on each test set.
 - **Substituted test set**: a copy of a test set in which a language model replaced each named entity with a made-up one; its gold entities are rebuilt by searching each sentence for the substitutes.
 - **Replacement file**: the map from each source entity text to the one substitute a language model gave it, saved per model and dataset.
@@ -42,6 +46,11 @@ term; never remove one a record still uses.
 
 ## Other
 
+- **Clause**: one prediction a record states before its runs, such as a hypothesis H1 or a question Q1; a finding reads a clause when it reports the quantity the clause names.
+- **Reproduction check** (Table 1 check, reproduction gate): the test that the paper's scoring, recomputed from the saved predictions, matches the paper's Table 1 within 0.005; a test set that fails it is left out of the fixed-score tables.
+- **Separated**: a difference whose Holm-adjusted permutation p is below 0.05; a pair not tested has no p and is neither.
+- **Label filter**: the set of entity labels kept when scoring; the two-label filter keeps person and organization only.
+- **Tracked run**: an MLflow run on a pushed commit that a finding may cite, as opposed to a scratch run made while building the code.
 - **Variant** (arm): one version of the method an experiment compares, declared in `variants.yaml` before its runs, with a round and an optional parent it changes.
 
 <one line per term no group takes; several related ones become a group>
