@@ -8,7 +8,7 @@ base_commit: 46fe31c
 status: concluded
 kind:
 ticket:
-pr:
+pr: https://github.com/eriknovak/anonipy-evaluation/pull/2
 mlflow: http://localhost:5050/#/experiments/3
 builds_on: [fixed-scoring-significance]
 varies: []
