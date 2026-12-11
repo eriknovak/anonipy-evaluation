@@ -398,30 +398,11 @@ def two_level_bootstrap(
         ValueError: If the two count arrays cover different numbers of sentences.
     """
     counts_by_seed_a, counts_by_seed_b = _counts_by_seed(counts_by_seed_a, counts_by_seed_b)
-    sentences = counts_by_seed_a.shape[1]
-    rng = np.random.default_rng(seed)
-
-    # draw both levels for every resample, in batches to bound memory
-    differences = []
-    for start in range(0, n, RESAMPLE_BATCH):
-        size = min(RESAMPLE_BATCH, n - start)
-        # times each sentence is drawn, shape (size, sentences)
-        weights = rng.multinomial(sentences, np.full(sentences, 1 / sentences), size=size)
-        f1_by_model = []
-        for counts in (counts_by_seed_a, counts_by_seed_b):
-            # summed counts per resample and seed, shape (size, seeds, 3)
-            summed = np.einsum("bs,ksc->bkc", weights, counts)
-            f1 = _f1_from_counts(summed[:, :, None, :])
-            drawn = rng.integers(len(counts), size=(size, len(counts)))
-            f1_by_model.append(np.take_along_axis(f1, drawn, axis=1).mean(axis=1))
-        differences.append(f1_by_model[0] - f1_by_model[1])
-
-    # percentile interval at the given level
-    tail = (1 - level) / 2 * 100
-    low, high = np.percentile(np.concatenate(differences), [tail, 100 - tail])
-    difference = _seed_averaged_f1(counts_by_seed_a) - _seed_averaged_f1(counts_by_seed_b)
-    return difference, float(low), float(high)
-
+    # one dataset whose sentences are their own clusters, with seeds drawn too
+    return averaged_bootstrap(
+        [counts_by_seed_a], [counts_by_seed_b], [np.arange(counts_by_seed_a.shape[1])],
+        n=n, seed=seed, level=level, resample_seeds=True,
+    )
 
 def averaged_bootstrap(
     units_a: List[np.ndarray],

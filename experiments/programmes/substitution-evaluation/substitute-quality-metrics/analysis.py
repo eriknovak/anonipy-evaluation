@@ -30,8 +30,8 @@ from typing import Dict, List, Optional, Sequence
 import mlflow
 import numpy as np
 import yaml
-from datachart.charts import BarChart, ForestChart
-from datachart.constants import LEGEND_LOCATION, ORIENTATION, SORT
+from datachart.charts import BarChart, ForestChart, Heatmap
+from datachart.constants import COLOR_NORM, LEGEND_LOCATION, ORIENTATION, SORT
 from scipy import sparse
 
 EXPERIMENT_DIR = Path(__file__).resolve().parent
@@ -67,10 +67,12 @@ from src.utils.ner_evaluation import averaged_bootstrap, count_lost_entities, co
 TABLES_DIR = EXPERIMENT_DIR / "tables"
 FIGURES_DIR = EXPERIMENT_DIR / "figures"
 MLFLOW_EXPERIMENT = "anonipy-evaluation/substitute-quality-metrics"
+# the round the originals' runs belong to; a rebuilt set's comes from its variant
 ROUND = "R1"
 CONFIG_PATH = EXPERIMENT_DIR / "configs" / "datasets.yaml"
 DETECTOR_PATH = EXPERIMENT_DIR / "configs" / "detector.yaml"
 DATASETS = ["synthetic-pii", "conll2003", "mapa", "tab", "ssj500k"]
+DATASET_NAMES = {"synthetic-pii": "Synthetic PII", "conll2003": "CoNLL-2003", "mapa": "MAPA", "tab": "TAB", "ssj500k": "SSJ500k"}
 GENERATION_PATH = EXPERIMENT_DIR / "configs" / "generation.yaml"
 VARIANTS_PATH = EXPERIMENT_DIR / "variants.yaml"
 # the earlier experiment, whose substitutes and paper-checkpoint predictions are reused (D4, D5)
@@ -437,7 +439,9 @@ def one_change_counts(variant: str) -> np.ndarray:
     return protected_seed_counts("tracked", "synthetic-pii", variant, paths)
 
 
-def averaged_difference(tier: str, datasets: List[str], variant: str, counts=broad_counts) -> tuple:
+def averaged_difference(
+    tier: str, datasets: List[str], variant: str, counts=broad_counts, resample_seeds: bool = False
+) -> tuple:
     """A model's F1 difference from the reference averaged over the datasets, with its 98.3% interval (M6)."""
     return averaged_bootstrap(
         [counts(tier, d, variant) for d in datasets],
@@ -446,6 +450,7 @@ def averaged_difference(tier: str, datasets: List[str], variant: str, counts=bro
         n=RESAMPLES,
         seed=RESAMPLING_SEED,
         level=DECISIVE_LEVEL,
+        resample_seeds=resample_seeds,
     )
 
 
@@ -796,20 +801,21 @@ def paper_conll_counts(variant: str, kept_only: bool, protected: bool) -> np.nda
     return np.stack(counts)
 
 
-def dataset_difference(counts_a: np.ndarray, counts_b: np.ndarray, dataset: str) -> tuple:
-    """A seed-averaged F1 difference on one tracked dataset, with its 98.3% cluster interval."""
-    return averaged_bootstrap([counts_a], [counts_b], [list(dataset_clusters("tracked", dataset))],
+def dataset_difference(tier: str, counts_a: np.ndarray, counts_b: np.ndarray, dataset: str) -> tuple:
+    """A seed-averaged F1 difference on one dataset, with its 98.3% cluster interval."""
+    return averaged_bootstrap([counts_a], [counts_b], [list(dataset_clusters(tier, dataset))],
                               n=RESAMPLES, seed=RESAMPLING_SEED, level=DECISIVE_LEVEL)
 
 
-def conll_detector_rows() -> list:
+def conll_detector_rows(tier: str) -> list:
     """Each model's CoNLL-2003 F1 and difference from the reference under each detector and label set."""
+    # the paper's checkpoint read the earlier experiment's sets, which exist as tracked runs only
     settings = {
         "paper_all_labels_plain": lambda v: paper_conll_counts(v, False, False),
         "paper_kept_labels_plain": lambda v: paper_conll_counts(v, True, False),
         "paper_kept_labels_protected": lambda v: paper_conll_counts(v, True, True),
-        "multilingual_kept_labels_plain": lambda v: plain_counts("tracked", "conll2003", v),
-        "multilingual_kept_labels_protected": lambda v: broad_counts("tracked", "conll2003", v),
+        "multilingual_kept_labels_plain": lambda v: plain_counts(tier, "conll2003", v),
+        "multilingual_kept_labels_protected": lambda v: broad_counts(tier, "conll2003", v),
     }
     columns = ["variant"] + [f"{name}{end}" for name in settings for end in ("_f1", "_difference", "_difference_low", "_difference_high")]
     rows = []
@@ -818,7 +824,7 @@ def conll_detector_rows() -> list:
         for name, counts in settings.items():
             row[f"{name}_f1"] = seed_averaged_f1(counts(variant))
             if variant != REFERENCE:
-                values = dataset_difference(counts(variant), counts(REFERENCE), "conll2003")
+                values = dataset_difference(tier, counts(variant), counts(REFERENCE), "conll2003")
                 row.update(dict(zip([f"{name}_difference{end}" for end in ("", "_low", "_high")], values)))
         rows.append(row)
     return [{column: row.get(column) for column in columns} for row in rows]
@@ -875,14 +881,14 @@ def identifier_units(original: list, rebuilt: list, predictions: list, substitut
 
 
 @lru_cache(maxsize=None)
-def tab_counts(variant: str, label: Optional[str] = None, identifiers_only: bool = False) -> np.ndarray:
+def tab_counts(tier: str, variant: str, label: Optional[str] = None, identifiers_only: bool = False) -> np.ndarray:
     """Per seed and unit, protected exact counts on TAB, cut to one label or to direct and quasi identifiers."""
     original = kept_entities(original_test_set("tab"), "tab")
     counts = []
     for seed in seeds():
-        rebuilt = rebuilt_test_set("tracked", "tab", variant, seed)
-        predictions = load_sentences(predictions_path("tracked", "tab", f"{variant}-seed{seed}"))
-        substitutes = load_sentences(generation_path("substitutes", "tracked", "tab", variant, seed))
+        rebuilt = rebuilt_test_set(tier, "tab", variant, seed)
+        predictions = load_sentences(predictions_path(tier, "tab", f"{variant}-seed{seed}"))
+        substitutes = load_sentences(generation_path("substitutes", tier, "tab", variant, seed))
         if label:
             predictions = [kept_label_record(p, [label]) for p in predictions]
         if identifiers_only:
@@ -891,10 +897,10 @@ def tab_counts(variant: str, label: Optional[str] = None, identifiers_only: bool
     return np.stack(counts)
 
 
-def tab_rows(comparisons: Dict[str, dict]) -> list:
+def tab_rows(tier: str, comparisons: Dict[str, dict]) -> list:
     """TAB: each model's protected F1 per label and on direct and quasi identifiers, and C1-C6 with TAB so cut."""
     def with_identifiers(tier: str, dataset: str, variant: str) -> np.ndarray:
-        return tab_counts(variant, identifiers_only=True) if dataset == "tab" else broad_counts(tier, dataset, variant)
+        return tab_counts(tier, variant, identifiers_only=True) if dataset == "tab" else broad_counts(tier, dataset, variant)
 
     labels = kept_labels("tab")
     ends = ("", "_low", "_high")
@@ -903,11 +909,13 @@ def tab_rows(comparisons: Dict[str, dict]) -> list:
     columns += ["outcome", "protected_outcome"]
     rows = []
     for variant in declared_variants():
-        row = {"variant": variant, "identifiers_protected_f1": seed_averaged_f1(tab_counts(variant, identifiers_only=True)),
-               **{f"{label}_protected_f1": seed_averaged_f1(tab_counts(variant, label)) for label in labels}}
+        row = {"variant": variant, "identifiers_protected_f1": seed_averaged_f1(tab_counts(tier, variant, identifiers_only=True)),
+               **{f"{label}_protected_f1": seed_averaged_f1(tab_counts(tier, variant, label)) for label in labels}}
         if variant in CLAUSES:
-            tab_only = dataset_difference(tab_counts(variant, identifiers_only=True), tab_counts(REFERENCE, identifiers_only=True), "tab")
-            averaged = averaged_difference("tracked", DATASETS, variant, with_identifiers)
+            tab_only = dataset_difference(
+                tier, tab_counts(tier, variant, identifiers_only=True), tab_counts(tier, REFERENCE, identifiers_only=True), "tab"
+            )
+            averaged = averaged_difference(tier, DATASETS, variant, with_identifiers)
             highs = [tab_only[2] if d == "tab" else comparisons[variant][f"{d}_ci_high"] for d in DATASETS]
             row.update({"clause": CLAUSES[variant], "outcome": comparison_outcome(averaged[1], averaged[2], highs),
                         "protected_outcome": comparisons[variant]["outcome"],
@@ -927,12 +935,7 @@ def seed_spread_rows(tier: str, comparisons: Dict[str, dict]) -> list:
         row = {"variant": variant, **{f"{column_key(d)}_seed_sd": float(np.std(per_seed[d], ddof=1)) for d in DATASETS},
                "averaged_seed_sd": float(np.std(np.mean(list(per_seed.values()), axis=0), ddof=1))}
         if variant in CLAUSES:
-            difference, low, high = averaged_bootstrap(
-                [broad_counts(tier, d, variant) for d in DATASETS],
-                [broad_counts(tier, d, REFERENCE) for d in DATASETS],
-                [list(dataset_clusters(tier, d)) for d in DATASETS],
-                n=RESAMPLES, seed=RESAMPLING_SEED, level=DECISIVE_LEVEL, resample_seeds=True,
-            )
+            difference, low, high = averaged_difference(tier, DATASETS, variant, resample_seeds=True)
             highs = [comparisons[variant][f"{d}_ci_high"] for d in DATASETS]
             row.update({"clause": CLAUSES[variant], "two_level_difference": difference, "two_level_difference_low": low,
                         "two_level_difference_high": high, "outcome": comparison_outcome(low, high, highs),
@@ -978,7 +981,7 @@ def tracked_run_counts() -> tuple:
     return generation, prediction
 
 
-def audit_rows() -> list:
+def audit_rows(tier: str) -> list:
     """The counts the clause critique checks for leakage, thin cells and seeds (tables.md, audit table)."""
     generation, prediction = tracked_run_counts()
     new_datasets = [d for d in DATASETS if d not in REUSED_DATASETS]
@@ -986,7 +989,7 @@ def audit_rows() -> list:
     return [
         {"check": "rows shared between splits", "count": None, "expected": 0,
          "note": "no training or tuning split: the multilingual GLiNER is used zero-shot"},
-        {"check": "fewest rows per cell", "count": min(len(dataset_clusters("tracked", d)) for d in DATASETS),
+        {"check": "fewest rows per cell", "count": min(len(dataset_clusters(tier, d)) for d in DATASETS),
          "expected": None, "note": "SSJ500k sentences, one model on one dataset"},
         {"check": "fewest seeds per configuration", "count": int(seeds_per_cell.min()), "expected": len(seeds()),
          "note": "prediction runs per model and dataset"},
@@ -1013,7 +1016,7 @@ def signed(value: float) -> str:
 def draw_difference_figure(rows: list) -> None:
     """Each model's protected exact F1 difference from the reference, averaged over the datasets, with the margin."""
     records = [
-        {"label": r["variant"], "group": f"averaged over five datasets, {DECISIVE_LEVEL:.1%} CI",
+        {"label": r["variant"],
          "estimate": r["difference"], "low": r["difference_low"], "high": r["difference_high"],
          "text": f"{signed(r['difference'])} [{signed(r['difference_low'])}, {signed(r['difference_high'])}], {r['outcome']}"}
         for r in rows
@@ -1024,7 +1027,7 @@ def draw_difference_figure(rows: list) -> None:
         return ForestChart(
             data=records,
             title="Difference from Gemma3-12B",
-            xlabel="model minus Gemma3-12B, protected exact F1",
+            xlabel="model minus Gemma3-12B, protected exact F1, mean of five datasets",
             ylabel="model",
             vspans={"xmin": -MARGIN, "xmax": MARGIN, "label": f"margin \u00b1{MARGIN}"},
             # the bound C1-C6 read against, dashed and dark; zero thin and solid
@@ -1038,7 +1041,7 @@ def draw_difference_figure(rows: list) -> None:
             # the upper left stays empty: every model sits right of -0.08
             legend={"location": LEGEND_LOCATION.UPPER_LEFT},
             show_values=True,
-            values_title="Difference [CI], reading",
+            values_title=f"Difference [{DECISIVE_LEVEL:.1%} CI], reading",
             sort=SORT.DESCENDING,
             # the earlier record's range, so the whole margin band and zero show
             xmin=-0.08,
@@ -1048,6 +1051,46 @@ def draw_difference_figure(rows: list) -> None:
 
     save_figure(build, FIGURES_DIR / "protected-f1-difference-by-variant.svg",
                 claim=Claim("C1", "protected exact F1 difference", threshold=-MARGIN), width="full-width")
+
+
+def dataset_difference_rows(rows: list) -> list:
+    """Each dataset's protected exact F1 difference from the reference per model, with its interval."""
+    models = [r for r in rows if r["variant"] != REFERENCE]
+    ends = ("", "_low", "_high")
+    return [
+        {"dataset": DATASET_NAMES[d],
+         **{f"{column_key(r['variant'])}_difference{end}": r[f"{column_key(d)}_difference{end}"] for r in models for end in ends}}
+        for d in DATASETS
+    ]
+
+
+def draw_dataset_difference_figure(rows: list) -> None:
+    """Each model's protected exact F1 difference from the reference on each dataset, as a heatmap."""
+    models = [r for r in rows if r["variant"] != REFERENCE]
+    data = {
+        "x": [DATASET_NAMES[d] for d in DATASETS],
+        "y": [r["variant"] for r in models],
+        "z": [[r[f"{column_key(d)}_difference"] for d in DATASETS] for r in models],
+    }
+
+    def build():
+        return Heatmap(
+            data=data,
+            title="Difference by dataset",
+            xlabel="dataset",
+            ylabel="model",
+            # zero in the middle of the diverging scale: losses and gains read apart
+            norm=COLOR_NORM.CENTERED,
+            vcenter=0,
+            show_values=True,
+            value_format="{x:+.3f}",
+            colorbar={"label": "model minus Gemma3-12B, protected exact F1"},
+            figsize=FULL_WIDTH,
+        )
+
+    # a heatmap draws no reference line, so its claim carries no threshold
+    save_figure(build, FIGURES_DIR / "protected-f1-difference-by-dataset.svg",
+                claim=Claim("C1", "protected exact F1 difference"), width="full-width")
 
 
 def draw_dataset_figure(statistics: list) -> None:
@@ -1104,6 +1147,7 @@ def main():
     comparisons = {variant: broad_comparison("tracked", DATASETS, variant) for variant in CLAUSES}
     differences = difference_rows("tracked", comparisons)
     save_table(differences, TABLES_DIR / "protected-f1-difference-by-variant.csv")
+    save_table(dataset_difference_rows(differences), TABLES_DIR / "protected-f1-difference-by-dataset.csv")
     save_table(left_out_rows("tracked", comparisons), TABLES_DIR / "protected-f1-difference-by-left-out-dataset.csv")
     plain = {variant: broad_comparison("tracked", DATASETS, variant, plain_counts) for variant in CLAUSES}
 
@@ -1121,16 +1165,17 @@ def main():
 
     # the read-beside checks: lost entities, CoNLL-2003's detectors, per-dataset scores, TAB and seeds
     save_table(lost_entity_rows("tracked", comparisons), TABLES_DIR / "lost-entity-difference-by-variant.csv")
-    save_table(conll_detector_rows(), TABLES_DIR / "conll2003-detector-difference-by-variant.csv")
+    save_table(conll_detector_rows("tracked"), TABLES_DIR / "conll2003-detector-difference-by-variant.csv")
     save_table(precision_recall_rows("tracked", cells), TABLES_DIR / "precision-recall-by-variant.csv")
-    save_table(tab_rows(comparisons), TABLES_DIR / "tab-identifier-f1-by-variant.csv")
+    save_table(tab_rows("tracked", comparisons), TABLES_DIR / "tab-identifier-f1-by-variant.csv")
     save_table(seed_spread_rows("tracked", comparisons), TABLES_DIR / "seed-spread-by-variant.csv")
 
     # the clause readings, the audit counts and the figure C1-C6 rest on
     crossing = sum(row["crosses_pass_line"] == "yes" for row in single)
     save_table(clause_rows(comparisons, h1, crossing), TABLES_DIR / "clause-readings.csv")
-    save_table(audit_rows(), TABLES_DIR / "audit-count-by-check.csv")
+    save_table(audit_rows("tracked"), TABLES_DIR / "audit-count-by-check.csv")
     draw_difference_figure(differences)
+    draw_dataset_difference_figure(differences)
 
 
 if __name__ == "__main__":

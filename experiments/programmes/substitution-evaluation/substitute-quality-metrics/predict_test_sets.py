@@ -40,6 +40,8 @@ from gliner import GLiNER
 from analysis import (
     DATASETS,
     EXPERIMENT_DIR,
+    MLFLOW_EXPERIMENT,
+    ROUND,
     SCORING,
     declared_variants,
     detector_config,
@@ -59,11 +61,8 @@ from src.utils.evaluate import predict_sentences, save_sentences, score_sentence
 # ======================================
 
 
-MLFLOW_EXPERIMENT = "anonipy-evaluation/substitute-quality-metrics"
 # the libraries whose versions can move the scores
 LOGGED_LIBRARIES = ["gliner", "transformers", "torch"]
-# the round the originals' runs belong to; a rebuilt set's comes from its variant
-ROUND = "R1"
 
 
 # ======================================
