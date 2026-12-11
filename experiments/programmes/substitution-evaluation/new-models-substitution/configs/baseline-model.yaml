@@ -1,0 +1,90 @@
+# The run map: where each variant's generations and predictions are kept, how every
+# variant generates, and which GLiNER checkpoint predicts each dataset. Frozen
+# before any model sees a test sentence (D5).
+#
+# paths: file templates relative to the repository root, filled with the run's tier
+#   (scratch or tracked), dataset, variant, seed and, for predictions, label filter
+# generation: shared by every variant: the sampling temperature and top-p, the
+#   run seeds each variant generates with (D2, D5), and the vllm.LLM arguments
+#   every variant starts from (gpu_memory_utilization, the share of the GPU's
+#   memory the model and its cache may take)
+# variants: one entry per variant of variants.yaml, the arguments of vllm_engine:
+#   model: the Hugging Face model id
+#   max_tokens: the most tokens a reply may generate, reasoning included; a reply
+#     cut at this limit is flagged and counted
+#   thinking_token_budget: the most reasoning tokens before vLLM ends the reasoning
+#   chat_template_kwargs: chat template switches: enable_thinking for Qwen3,
+#     reasoning_effort for gpt-oss
+#   engine_kwargs: arguments of vllm.LLM: max_model_len, the longest prompt plus
+#     reply; reasoning_parser, which holds the reply schema back until the
+#     reasoning ends; the Mistral formats its model card asks for
+# prediction: per dataset, the paper's GLiNER checkpoint and the gold label filters
+#   each test set is scored under; "none" keeps every label (D6)
+
+paths:
+  substitutes: data/experiments/new-models-substitution/generations/{tier}/{dataset}/{variant}/seed{seed}-substitutes.jsonl
+  test_set: data/experiments/new-models-substitution/generations/{tier}/{dataset}/{variant}/seed{seed}-test-set.json
+  predictions: data/experiments/new-models-substitution/predictions/{tier}/{dataset}/{label_filter}/{variant}-seed{seed}.jsonl
+
+generation:
+  temperature: 0.7
+  top_p: 0.95
+  seeds: [0, 1, 2]
+  # one 96 GB GPU per run: the model and its cache may take 95% of it
+  engine_kwargs: {gpu_memory_utilization: 0.95}
+
+variants:
+  gemma3-12b-vllm:
+    model: google/gemma-3-12b-it
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  gemma3-4b-vllm:
+    model: google/gemma-3-4b-it
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  qwen3-8b:
+    model: Qwen/Qwen3-8B
+    max_tokens: 128
+    chat_template_kwargs: {enable_thinking: false}
+    engine_kwargs: {max_model_len: 2048}
+  qwen3-14b:
+    model: Qwen/Qwen3-14B
+    max_tokens: 128
+    chat_template_kwargs: {enable_thinking: false}
+    engine_kwargs: {max_model_len: 2048}
+  qwen3-8b-thinking:
+    model: Qwen/Qwen3-8B
+    # vLLM lets reasoning run past its budget, so the answer keeps room after it
+    max_tokens: 2048
+    thinking_token_budget: 1024
+    chat_template_kwargs: {enable_thinking: true}
+    engine_kwargs: {max_model_len: 4096, reasoning_parser: qwen3}
+  gemma3n-e4b:
+    model: google/gemma-3n-E4B-it
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  # kept for the scratch timing only: no tracked generation, since vLLM binds the
+  # reply schema before gpt-oss can reason (D7)
+  gpt-oss-20b:
+    model: openai/gpt-oss-20b
+    # low effort keeps reasoning short; a longer one is cut and flagged
+    max_tokens: 1152
+    chat_template_kwargs: {reasoning_effort: low}
+    # Triton attention: FlashInfer has no prebuilt sink-attention kernel for this GPU
+    engine_kwargs: {max_model_len: 4096, reasoning_parser: openai_gptoss, attention_backend: TRITON_ATTN}
+  mistral-small-24b:
+    model: mistralai/Mistral-Small-3.2-24B-Instruct-2506
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048, tokenizer_mode: mistral, config_format: mistral, load_format: mistral}
+  olmo2-13b:
+    model: allenai/OLMo-2-1124-13B-Instruct
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+
+prediction:
+  synthetic-pii:
+    evaluator: models/E3-JSI/checkpoint-265
+    label_filters: [none]
+  conll2003:
+    evaluator: models/conll2003/checkpoint-1392
+    label_filters: [none]

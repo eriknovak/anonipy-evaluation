@@ -3,12 +3,19 @@
 Loads the evaluator once, then for each test set in configs/runs.yaml and each
 label filter of its dataset, saves every sentence's gold and predicted entities
 as JSON lines and logs both scorings to MLflow, one nested run per test set.
+With --run_map it predicts the test sets another experiment's run map names
+instead, and logs to that experiment.
 
 Args:
     --dataset        synthetic-pii or conll2003, a dataset of configs/runs.yaml
+    --run_map        another experiment's run map, configs/<name>.yaml in its folder: its
+                     `paths` templates place each variant and seed's test set and predictions,
+                     its `prediction` names each dataset's evaluator and label filters
+                     (default: this experiment's configs/runs.yaml)
     --test_sets_dir  folder holding each test set as <id>.json, the ids of configs/runs.yaml
-                     (default: the experiment's raw/<dataset>-test-sets)
-    --ids            only these test sets (default: every row of the dataset)
+                     (default: the experiment's raw/<dataset>-test-sets; not with --run_map)
+    --ids            only these test sets (default: every row of the dataset; with
+                     --run_map, ids are <variant>-seed<seed>)
     --model_path     the GLiNER checkpoint (default: the dataset's evaluator in configs/runs.yaml)
     --threshold      the GLiNER prediction threshold (default 0.5)
     --limit          predict only the first N sentences of each test set (scratch runs only)
@@ -23,21 +30,21 @@ Example:
         --dataset conll2003 --tier tracked
 """
 
-import hashlib
 import json
 import os
-import re
-import subprocess
 from argparse import ArgumentParser
 from importlib.metadata import version
 from pathlib import Path
-from typing import List
+from typing import List, Optional
 
 import mlflow
 import torch
+import yaml
 from gliner import GLiNER
 
 from analysis import EXPERIMENT_DIR, RAW_DIR, REPO_DIR, flat_scores, load_runs, predictions_path
+# analysis puts the shared tools folder on the import path
+from analysis_helpers import copied_digests, file_sha256, git_value, record_branch  # noqa: E402
 from src.utils.evaluate import LABEL_FILTERS, predict_sentences, save_sentences
 from src.utils.ner_evaluation import Scoring
 
@@ -47,7 +54,7 @@ from src.utils.ner_evaluation import Scoring
 # ======================================
 
 
-MLFLOW_EXPERIMENT = "anonipy-evaluation/fixed-scoring-significance"
+MLFLOW_PROJECT = "anonipy-evaluation"
 SCORINGS: List[Scoring] = ["paper-scoring", "fixed-scoring"]
 # the libraries whose versions can move the scores (D6)
 LOGGED_LIBRARIES = ["gliner", "transformers", "torch"]
@@ -58,31 +65,64 @@ LOGGED_LIBRARIES = ["gliner", "transformers", "torch"]
 # ======================================
 
 
-def git_value(*args: str) -> str:
-    """The output of a git command run in the repository."""
-    return subprocess.run(["git", *args], cwd=REPO_DIR, capture_output=True, text=True, check=True).stdout.strip()
+def copied_runs(dataset: str, tier: str, test_sets_dir: Optional[str]) -> list:
+    """This experiment's test sets of one dataset, the rows of configs/runs.yaml.
+
+    Returns:
+        One dictionary per row: its run map fields, the test set path, the
+        predictions path per label filter, its variant and round tags, and the
+        key of the copied file's SHA-256 a tracked run must match.
+    """
+    folder = Path(test_sets_dir or RAW_DIR / f"{dataset}-test-sets")
+    return [
+        {
+            **run,
+            "test_set_path": folder / f"{run['id']}.json",
+            "predictions": {lf: predictions_path(dataset, lf, run["id"], tier) for lf in run["label_filters"]},
+            # both scorings are logged; the fixed one is the variant under test
+            "variant": "fixed-scoring",
+            "round": "R1",
+            "copied": f"{dataset}-test-sets/{run['id']}.json",
+        }
+        for run in load_runs()
+        if run["dataset"] == dataset
+    ]
 
 
-def file_sha256(path: Path) -> str:
-    """The SHA-256 digest of a file's bytes."""
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+def run_map_runs(run_map: Path, dataset: str, tier: str) -> list:
+    """The test sets of one dataset another experiment's run map names, one per variant and seed.
 
+    Args:
+        run_map: The run map, configs/<name>.yaml in the experiment's folder.
+        dataset: The dataset whose test sets to list.
+        tier: The tier whose generated test sets to read and whose predictions folder to write.
 
-def record_branch() -> str:
-    """The experiment's branch, from its record; a snapshot checkout is detached."""
-    match = re.search(r"^branch: (\S+)$", (EXPERIMENT_DIR / "README.md").read_text(encoding="utf8"), re.MULTILINE)
-    if not match:
-        raise ValueError(f"no branch: line in {EXPERIMENT_DIR / 'README.md'}")
-    return match.group(1)
+    Returns:
+        One dictionary per variant and seed, shaped as `copied_runs` returns them,
+        its round read from the experiment's variants.yaml and no copied file.
+    """
+    config = yaml.safe_load(run_map.read_text(encoding="utf8"))
+    variants = yaml.safe_load((run_map.resolve().parents[1] / "variants.yaml").read_text(encoding="utf8"))["variants"]
+    spec, paths = config["prediction"][dataset], config["paths"]
 
-
-def copied_digests() -> dict:
-    """The SHA-256 of each test set as copied from the first author, keyed by <dataset>-test-sets/<id>.json."""
-    digests = {}
-    for line in (RAW_DIR / "SHA256SUMS").read_text(encoding="utf8").splitlines():
-        digest, path = line.split(maxsplit=1)
-        digests["/".join(Path(path).parts[-2:])] = digest
-    return digests
+    runs = []
+    for variant in config["variants"]:
+        for seed in config["generation"]["seeds"]:
+            fields = {"tier": tier, "dataset": dataset, "variant": variant, "seed": seed}
+            runs.append({
+                "id": f"{variant}-seed{seed}",
+                "dataset": dataset,
+                "evaluator": spec["evaluator"],
+                "label_filters": spec["label_filters"],
+                "test_set_path": REPO_DIR / paths["test_set"].format(**fields),
+                "predictions": {
+                    lf: REPO_DIR / paths["predictions"].format(**fields, label_filter=lf) for lf in spec["label_filters"]
+                },
+                "variant": variant,
+                "round": variants[variant]["round"],
+                "copied": None,
+            })
+    return runs
 
 
 # ======================================
@@ -93,6 +133,7 @@ def copied_digests() -> dict:
 def get_args():
     parser = ArgumentParser(description="Predict every test set of one dataset with GLiNER")
     parser.add_argument("--dataset", choices=["synthetic-pii", "conll2003"], required=True, help="the dataset")
+    parser.add_argument("--run_map", type=str, default=None, help="another experiment's run map")
     parser.add_argument("--test_sets_dir", type=str, default=None, help="folder holding <id>.json test sets")
     parser.add_argument("--ids", nargs="+", default=None, help="only these test set ids")
     parser.add_argument("--model_path", type=str, default=None, help="the GLiNER checkpoint")
@@ -104,21 +145,29 @@ def get_args():
 
 
 def main(args):
-    runs = [run for run in load_runs() if run["dataset"] == args.dataset]
+    if args.run_map and args.test_sets_dir:
+        raise ValueError("--test_sets_dir is for configs/runs.yaml; a run map places its own test sets")
+
+    # list the test sets and the experiment they belong to
+    if args.run_map:
+        experiment_dir = Path(args.run_map).resolve().parents[1]
+        runs = run_map_runs(Path(args.run_map), args.dataset, args.tier)
+    else:
+        experiment_dir = EXPERIMENT_DIR
+        runs = copied_runs(args.dataset, args.tier, args.test_sets_dir)
     if args.ids:
         unknown = set(args.ids) - {run["id"] for run in runs}
         if unknown:
-            raise ValueError(f"ids not in configs/runs.yaml for {args.dataset}: {sorted(unknown)}")
+            raise ValueError(f"ids not in the run map for {args.dataset}: {sorted(unknown)}")
         runs = [run for run in runs if run["id"] in args.ids]
 
     # a truncated tracked run would pass for a finished one
     if args.limit and args.tier == "tracked":
         raise ValueError(f"--limit {args.limit} is for scratch runs; a tracked run predicts every sentence")
 
-    test_sets_dir = Path(args.test_sets_dir or RAW_DIR / f"{args.dataset}-test-sets")
-    missing = [run["id"] for run in runs if not (test_sets_dir / f"{run['id']}.json").exists()]
+    missing = [str(run["test_set_path"]) for run in runs if not run["test_set_path"].exists()]
     if missing:
-        raise FileNotFoundError(f"test sets missing in {test_sets_dir}: {missing}")
+        raise FileNotFoundError(f"test sets missing: {missing}")
 
     # load the model on the device (GPU or CPU)
     model_path = args.model_path or str(REPO_DIR / runs[0]["evaluator"])
@@ -128,15 +177,14 @@ def main(args):
 
     # tag the parent run as launch.md asks
     mlflow.set_tracking_uri(os.environ["MLFLOW_TRACKING_URI"])
-    mlflow.set_experiment(MLFLOW_EXPERIMENT)
+    mlflow.set_experiment(f"{MLFLOW_PROJECT}/{experiment_dir.name}")
     tags = {
         "tier": args.tier,
-        "branch": record_branch(),
+        "branch": record_branch(experiment_dir),
         "base_commit": git_value("rev-parse", "HEAD"),
         "type": "baseline",
-        # both scorings are logged; the fixed one is the variant under test
-        "variant": "fixed-scoring",
-        "round": "R1",
+        # the parent run carries the variant and round its test sets share
+        **{key: runs[0][key] for key in ("variant", "round") if len({run[key] for run in runs}) == 1},
         "model_type": "gliner",
         "model_version": Path(model_path).name,
         "run_type": "sweep",
@@ -151,29 +199,30 @@ def main(args):
         "label_filters": ",".join(runs[0]["label_filters"]),
         **{f"{library}_version": version(library) for library in LOGGED_LIBRARIES},
     }
-    digests = copied_digests()
+    digests = copied_digests(RAW_DIR)
 
     with mlflow.start_run(run_name=f"gliner-{args.dataset}", tags=tags):
         mlflow.log_params(params)
 
         for run in runs:
-            test_set_path = test_sets_dir / f"{run['id']}.json"
+            test_set_path = run["test_set_path"]
             test_set_sha256 = file_sha256(test_set_path)
 
-            # a tracked run reads the test sets exactly as copied
-            copied = digests.get(f"{args.dataset}-test-sets/{run['id']}.json")
-            if args.tier == "tracked" and test_set_sha256 != copied:
+            # a tracked run reads a copied test set exactly as copied
+            copied = digests.get(run["copied"])
+            if args.tier == "tracked" and run["copied"] and test_set_sha256 != copied:
                 raise ValueError(f"{test_set_path} has SHA-256 {test_set_sha256}, the copied file {copied}")
 
             with open(test_set_path, "r", encoding="utf8") as f:
                 test_set = json.load(f)[: args.limit]
 
+            run_tags = {**tags, "variant": run["variant"], "round": run["round"]}
             for label_filter in run["label_filters"]:
-                with mlflow.start_run(run_name=f"gliner-{run['id']}-{label_filter}", nested=True, tags=tags):
+                with mlflow.start_run(run_name=f"gliner-{run['id']}-{label_filter}", nested=True, tags=run_tags):
                     sentences = predict_sentences(model, test_set, args.threshold, LABEL_FILTERS[label_filter])
 
                     # save the predictions
-                    path = predictions_path(args.dataset, label_filter, run["id"], args.tier)
+                    path = run["predictions"][label_filter]
                     save_sentences(sentences, path)
 
                     # log the scores of both scorings and the lineage

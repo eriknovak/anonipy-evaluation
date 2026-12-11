@@ -1,0 +1,5 @@
+statistic,value,note
+sentences,2756,each substituted set holds the same sentences
+labels,4,
+entities,5648,gold spans
+distinct labels,4,

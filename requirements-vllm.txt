@@ -1,0 +1,17 @@
+# the generation environment (.venv-vllm) of generate_substituted_test_sets.py;
+# vLLM pins its own torch and transformers, so it lives apart from the
+# prediction environment of requirements.txt, whose GLiNER results it would move;
+# after installing, run `.venv-vllm/bin/vllm download-kernels` once: it adds
+# FlashInfer's prebuilt kernels, which vLLM otherwise compiles at startup
+vllm==0.35.0
+# the vision tower of Gemma 3n, built even for text-only prompts
+timm
+mlflow
+pyyaml
+huggingface_hub
+spacy
+anonipy
+tqdm
+numpy
+# rng= in bootstrap and permutation_test
+scipy>=1.15
