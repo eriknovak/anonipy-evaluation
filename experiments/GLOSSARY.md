@@ -24,6 +24,7 @@ term; never remove one a record still uses.
 - **Recall@k** (R@k): the share of correct items found within the top k.
 - **Accuracy**: the share of all decisions that are correct; misleading when classes are imbalanced.
 - **Cohen's κ** (κ, kappa): agreement between two raters beyond what chance would give; 1 is full agreement, 0 chance level, below 0 worse than chance.
+- **Seconds per substitute**: the wall-clock time a model takes to generate all substitutes of one test set in one batch, divided by their number, with model loading left out.
 
 ## Statistics
 
@@ -32,6 +33,10 @@ term; never remove one a record still uses.
 - **Holm correction**: a step-down adjustment of p-values that keeps the chance of any false difference at the chosen level when many pairs are tested.
 - **Percentile**: the value below which a given share of a distribution falls; the 95th percentile is exceeded by 5% of values.
 - **q05, q50, q95** (q05, q50, q95): the 5th, 50th (median) and 95th percentiles of a distribution.
+- **Non-inferiority margin** (margin): the largest loss of score still read as no worse; a model is equivalent when the lower end of its interval for the difference lies above minus the margin.
+- **Paired sentence bootstrap** (sentence interval): a bootstrap that resamples whole test sentences, the same draw for both models, so the interval of their difference keeps the sentences they share.
+- **Two-level bootstrap** (two-level interval): a bootstrap that first resamples each model's generations, then the test sentences, so the interval also carries the variation between generations.
+- **Chi-square test**: a test of whether observed variances exceed the variances a model predicts, summing each squared ratio weighted by its degrees of freedom.
 
 ## Entity substitution
 
@@ -43,6 +48,16 @@ term; never remove one a record still uses.
 - **Replacement file**: the map from each source entity text to the one substitute a language model gave it, saved per model and dataset.
 - **Failed search**: a source entity whose substitute is not found in the substituted sentence, so it drops out of the rebuilt gold; often the source text was never replaced at all.
 - **Merged entity**: two source entities that received the same substitute, so the rebuilt gold holds one entity where the source held two.
+- **Fixed scoring**: the earlier experiment's corrected exact matching, which counts nothing for a sentence with no gold and no predicted entity, where the paper's code counted a full hit.
+- **Run seed**: the number one generation of a model starts from; each request's sampling seed is derived from it, the sentence and the entity, so a rerun repeats every substitute.
+- **Cut-off reply**: a reply stopped at the token limit before it finished, so it holds no complete substitute.
+- **Schema-breaking reply**: a reply that does not hold the requested one-field JSON object; its whole text is kept as the substitute and flagged.
+- **Copied substitute** (copied share): a substitute equal to its source text, so the entity is left in place; the copied share is their part of all substitutes.
+- **Distinct substitute share**: the part of substitutes that only one distinct source text received; a low share means a model reuses the same few substitutes.
+- **Lost entity** (lost as misses): a source entity missing from the rebuilt gold of its sentence; counted as a miss, it charges the model for substitutes the rebuild could not place.
+- **Regenerated reference**: Gemma3-12B generating its substitutes again on this experiment's generation path, three times, as the model every newer model is compared with.
+- **vLLM**: an open-source engine that serves a language model on a GPU and answers many requests in one batch.
+- **Thinking mode** (reasoning, thinking on): a setting of reasoning models such as Qwen3 that lets the model write out its reasoning before the answer; only the answer is kept as the substitute.
 
 ## Other
 

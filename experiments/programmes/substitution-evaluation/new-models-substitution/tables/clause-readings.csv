@@ -1,0 +1,15 @@
+clause,qualifier,value,ci_low,ci_high,bar,margin,outcome
+C1,"qwen3-8b minus gemma3-12b-vllm, 98.3% interval",-0.004803107301967202,-0.017413407006848063,0.007317962101903676,,0.02,equivalent
+C2,"qwen3-14b minus gemma3-12b-vllm, 98.3% interval",0.003485103460437511,-0.008200826225641894,0.014862635161329182,,0.02,equivalent
+C3,"gemma3n-e4b minus gemma3-12b-vllm, 98.3% interval",-0.007057259495479751,-0.01988561208204685,0.00562481254517176,,0.02,equivalent
+C4,"gpt-oss-20b minus gemma3-12b-vllm, 98.3% interval, not run on the generation path (D7)",,,,,0.02,undecided
+C5,"mistral-small-24b minus gemma3-12b-vllm, 98.3% interval",0.0043512781838961345,-0.0076555005202780125,0.015816746794992977,,0.02,equivalent
+C6,"olmo2-13b minus gemma3-12b-vllm, 98.3% interval",-0.01057375080755818,-0.02396867460871943,0.002527107021878492,,0.02,undecided
+C7,"qwen3-8b-thinking minus qwen3-8b, 95.0% interval",-0.05273113992486378,-0.06438002653382677,-0.04127468812130448,,0.02,worse
+Q1,"pooled standard deviation of exact F1 over seeds, synthetic-pii",0.0036979260249316425,,,,,answered
+Q1,"pooled standard deviation of exact F1 over seeds, conll2003",0.004361572388656933,,,,,answered
+Q2,"qwen3-8b minus gemma3-12b-vllm, 98.3% interval",0.03338352245909226,0.024691180257352258,0.04198524091432821,,,answered
+Q2,"qwen3-14b minus gemma3-12b-vllm, 98.3% interval",0.015763574788947743,0.006073531047129295,0.02559369779881027,,,answered
+Q2,"gemma3n-e4b minus gemma3-12b-vllm, 98.3% interval",-0.02414989227741049,-0.03349885764952377,-0.01486177875435153,,,answered
+Q2,"mistral-small-24b minus gemma3-12b-vllm, 98.3% interval",0.021009507444203046,0.012208108024317925,0.02989853426328424,,,answered
+Q2,"olmo2-13b minus gemma3-12b-vllm, 98.3% interval",0.020175432202025,0.012120572408189333,0.028512067353035,,,answered

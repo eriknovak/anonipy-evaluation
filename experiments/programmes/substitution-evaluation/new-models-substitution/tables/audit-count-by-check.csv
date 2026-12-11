@@ -1,0 +1,7 @@
+check,count,expected,note
+rows shared between splits,,0,no training: the checkpoints' training splits stayed with the first author
+timing sentences inside a test set,0,0,"asserted by the sampling script, which drops every text of the original test set"
+fewest seeds per configuration,3,3,prediction runs per variant and dataset
+tracked generation runs,48,48,"one per variant, dataset and seed"
+tracked prediction runs,48,48,"one per variant, dataset and seed"
+fewest sentences per dataset,606,,Synthetic PII; every comparison resamples whole sentences
