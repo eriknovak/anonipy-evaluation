@@ -34,6 +34,7 @@ term; never remove one a record still uses.
 - **Percentile**: the value below which a given share of a distribution falls; the 95th percentile is exceeded by 5% of values.
 - **q05, q50, q95** (q05, q50, q95): the 5th, 50th (median) and 95th percentiles of a distribution.
 - **Non-inferiority margin** (margin): the largest loss of score still read as no worse; a model is equivalent when the lower end of its interval for the difference lies above minus the margin.
+- **Cluster bootstrap** (document interval): a bootstrap that resamples whole groups of units, here a court document's sentences or chunks, so units that share names are drawn together and the interval is not too narrow.
 - **Paired sentence bootstrap** (sentence interval): a bootstrap that resamples whole test sentences, the same draw for both models, so the interval of their difference keeps the sentences they share.
 - **Two-level bootstrap** (two-level interval): a bootstrap that first resamples each model's generations, then the test sentences, so the interval also carries the variation between generations.
 - **Chi-square test**: a test of whether observed variances exceed the variances a model predicts, summing each squared ratio weighted by its degrees of freedom.
@@ -60,12 +61,19 @@ term; never remove one a record still uses.
 - **Ollama**: a tool that runs language models on a local machine; the paper generated its substitutes through it.
 - **Copied substitute** (copied share): a substitute equal to its source text, so the entity is left in place; the copied share is their part of all substitutes.
 - **Distinct substitute share**: the part of substitutes that only one distinct source text received; a low share means a model reuses the same few substitutes.
-- **Near-copied substitute** (near-copy, near-copied share): a substitute whose edit similarity with its source text, ignoring case, is 0.85 or more, such as "Ivan Horvath" for "Ivan Horvat"; copies are near-copies too.
-- **Edit similarity**: one minus the share of characters that must change to turn one string into another, so 1 means equal; Python's difflib ratio computes it.
-- **Protected exact F1**: exact F1 in which a gold entity whose substitute is a near-copy of its source counts as a miss, even when GLiNER finds it; it charges a model for leaving entities in place.
+- **Near-copied substitute** (near-copy, near-copied share): a substitute that is not a copy but whose edit similarity with its source, ignoring case, is 0.85 or more, such as "Ivan Horvath" for "Ivan Horvat".
+- **Contained substitute** (contained share): a substitute that holds its source text or sits inside it, ignoring case, the shorter text four characters or more, such as "Dr. Ivan Horvat"; counted only when neither copied nor near-copied.
+- **Charged share** (charged): the part of substitutes that are copied, near-copied or contained, three classes that never overlap; protected exact F1 counts each such gold entity as a miss.
+- **Edit similarity**: one minus the Levenshtein distance between two strings over the longer one's length, so 1 means equal; the distance is the fewest single-character insertions, deletions and substitutions turning one into the other.
+- **Protected exact F1**: exact F1 in which a gold entity whose substitute is copied, near-copied or contained counts as a miss, even when GLiNER finds it; it charges a model for leaving entities in place.
 - **Multilingual GLiNER**: the public GLiNER urchade/gliner_multi-v2.1, used without fine-tuning to score every dataset with one detector.
-- **Distinct substitutes per source entity**: the number of distinct substitutes a model gave, divided by the number of distinct source texts, per label; below 1 means it gave the same substitute to different sources.
+- **Distinct substitutes per source entity**: the number of distinct substitutes a model gave, divided by the number of distinct source texts, per dataset; below 1 means it gave the same substitute to different sources.
 - **Top-five substitute share**: the part of all substitutes taken by the five most frequent ones; a high share means a model falls back on a few fillers.
+- **Source-text share**: the part of source entities of four characters or more whose text, ignoring case and whitespace, still occurs in their rebuilt unit, whether left by the model or by a failed search.
+- **One-change reading**: the earlier experiment's comparison on Synthetic PII with its fine-tuned detector, changing only the copy charge, so a changed word is due to the charge alone.
+- **Plain exact F1**: exact F1 under the multilingual GLiNER with no copy charge, averaged over the five datasets; it separates the effect of the datasets from the effect of the charge.
+- **Pass line**: the line between a passing word, better or equivalent, and worse; a model crosses it when one score passes it and another reads it worse.
+- **Leave-one-dataset-out** (left-out dataset): the comparison repeated five times, each time averaging over four datasets, to see whether one dataset decides a word.
 - **Lost entity** (lost as misses): a source entity missing from the rebuilt gold of its sentence; counted as a miss, it charges the model for substitutes the rebuild could not place.
 - **Regenerated reference**: Gemma3-12B generating its substitutes again on this experiment's generation path, three times, as the model every newer model is compared with.
 - **Tokenizer**: the part of a language model that splits text into the tokens it reads and writes; token counts here use each model's own tokenizer.
