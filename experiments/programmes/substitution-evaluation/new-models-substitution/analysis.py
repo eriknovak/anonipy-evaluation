@@ -39,6 +39,7 @@ from analysis_helpers import (  # noqa: E402
     dataset_statistics_rows,
     dataset_summary_rows,
     file_sha256,
+    without_spaces,
 )
 from create_assets import FULL_WIDTH, Claim, save_figure  # noqa: E402
 from table_rules import save_table  # noqa: E402
@@ -64,6 +65,8 @@ MLFLOW_EXPERIMENT = "anonipy-evaluation/new-models-substitution"
 # the original test sets as the earlier experiment copied them from the first author
 COPIED_DIR = REPO_DIR / "data" / "experiments" / "fixed-scoring-significance" / "raw"
 DATASETS = ["synthetic-pii", "conll2003"]
+# the clauses C1-C7 read Synthetic PII; CoNLL-2003 carries the measured Q2
+VERDICT_DATASET = "synthetic-pii"
 ROUND = "R1"
 LABEL_FILTER = "none"
 
@@ -88,6 +91,8 @@ DECISIVE_LEVEL = 0.983
 DIAGNOSTIC_LEVEL = 0.95
 RESAMPLES = 10000
 RESAMPLING_SEED = 0
+# resampling seeds that show how far a lower end moves with the seed alone
+SENSITIVITY_SEEDS = range(10)
 # the spread test of Q1: resamples per seed pair and its level
 SPREAD_RESAMPLES = 2000
 SPREAD_LEVEL = 0.05
@@ -143,6 +148,26 @@ def tracked_runs() -> tuple:
     return generation, prediction
 
 
+def tracked_run(kind: int, variant: str, dataset: str, seed: int):
+    """One tracked run, generation (kind 0) or prediction (kind 1).
+
+    Raises:
+        KeyError: If the tracking server holds no finished tracked run for it.
+    """
+    runs = tracked_runs()[kind]
+    if (variant, dataset, seed) not in runs:
+        name = ("generation", "prediction")[kind]
+        raise KeyError(f"no finished tracked {name} run for variant={variant} dataset={dataset} seed={seed}")
+    return runs[(variant, dataset, seed)]
+
+
+def read_interval(row: dict) -> tuple:
+    """The interval a row's reading rests on: the two-level one when D2 switched to it, else the sentence one."""
+    if row.get("interval_read") == "two-level":
+        return row.get("two_level_ci_low"), row.get("two_level_ci_high")
+    return row.get("ci_low"), row.get("ci_high")
+
+
 def tracked_variants() -> list:
     """The variants with a tracked generation, in run map order."""
     return [variant for variant in run_map()["variants"] if variant not in NOT_RUN]
@@ -174,7 +199,7 @@ def saved_predictions(dataset: str, variant: str, seed: int) -> list:
 
     # a rerun of generation rewrites the test set in place
     test_set = run_map_path("test_set", dataset=dataset, variant=variant, seed=seed)
-    logged = tracked_runs()[1][(variant, dataset, seed)]["params.test_set_sha256"]
+    logged = tracked_run(1, variant, dataset, seed)["params.test_set_sha256"]
     if file_sha256(test_set) != logged:
         raise ValueError(f"{test_set} changed after its prediction run read it")
     return sentences
@@ -273,13 +298,13 @@ def predicted_seed_sd(counts: np.ndarray, rng: np.random.Generator) -> float:
     return float(np.mean(sds))
 
 
-def seed_spread_rows() -> list:
+def seed_spread_rows() -> tuple:
     """Per variant, the range and standard deviation of exact F1 over seeds on each dataset, beside the
-    deviation independent draws predict; a last row pools every variant and tests the observed spread
-    against the prediction with a chi-square test, per dataset."""
+    deviation independent draws predict; and per dataset, every variant pooled, with a chi-square test of
+    the observed spread against the prediction."""
     rng = np.random.default_rng(RESAMPLING_SEED)
     rows = {variant: {"variant": variant} for variant in tracked_variants()}
-    pooled = {"variant": "pooled"}
+    pooled = {}
     for dataset in DATASETS:
         key = dataset.replace("-", "_")
         observed, predicted = [], []
@@ -292,34 +317,30 @@ def seed_spread_rows() -> list:
                 f"{key}_exact_f1_range": float(f1.max() - f1.min()),
                 f"{key}_exact_f1_sd": observed[-1],
                 f"{key}_predicted_sd": predicted[-1],
-                f"{key}_chi_square_p": None,
             })
 
         # the sum of (seeds - 1) s^2 / sigma^2 over variants is chi-square under the prediction
         degrees = len(seeds()) - 1
         statistic = sum(degrees * s**2 / p**2 for s, p in zip(observed, predicted))
-        pooled.update({
-            f"{key}_exact_f1_range": None,
-            f"{key}_exact_f1_sd": float(np.sqrt(np.mean(np.square(observed)))),
-            f"{key}_predicted_sd": float(np.sqrt(np.mean(np.square(predicted)))),
-            f"{key}_chi_square_p": float(stats.chi2.sf(statistic, degrees * len(observed))),
-        })
-    return sorted(rows.values(), key=lambda r: -r["synthetic_pii_exact_f1_sd"]) + [pooled]
+        pooled[dataset] = {
+            "dataset": dataset,
+            "exact_f1_sd": float(np.sqrt(np.mean(np.square(observed)))),
+            "predicted_sd": float(np.sqrt(np.mean(np.square(predicted)))),
+            "chi_square_statistic": float(statistic),
+            "degrees_of_freedom": degrees * len(observed),
+            "chi_square_p": float(stats.chi2.sf(statistic, degrees * len(observed))),
+        }
+    return sorted(rows.values(), key=lambda r: -r["synthetic_pii_exact_f1_sd"]), pooled
 
 
-def spread_exceeds_prediction(spread: list, dataset: str) -> bool:
+def spread_exceeds_prediction(pooled: dict, dataset: str) -> bool:
     """Whether the seeds spread more than independent draws predict, so D2 reads the two-level interval."""
-    return spread[-1][f"{dataset.replace('-', '_')}_chi_square_p"] < SPREAD_LEVEL
+    return pooled[dataset]["chi_square_p"] < SPREAD_LEVEL
 
 
 # ======================================
 # Substitutes and speed
 # ======================================
-
-
-def without_spaces(text: str) -> str:
-    """A text with every whitespace character removed."""
-    return "".join(text.split())
 
 
 @lru_cache(maxsize=None)
@@ -338,26 +359,26 @@ def substitute_shares(dataset: str, variant: str) -> dict:
         sources = defaultdict(set)
         for r in records:
             sources[without_spaces(r["generated_text"])].add(without_spaces(r["original_text"]))
-        shares["copied_share"].append(
+        shares["copied_share_per_call"].append(
             np.mean([without_spaces(r["generated_text"]) == without_spaces(r["original_text"]) for r in records]))
         shares["malformed_replies"].append(sum("\n" in r["generated_text"].strip() for r in records))
-        shares["distinct_substitute_share"].append(
+        shares["distinct_substitute_share_per_call"].append(
             np.mean([len(sources[without_spaces(r["generated_text"])]) == 1 for r in records]))
         reasoning = [r["reasoning"] for r in records]
         shares["reasoning_tokens_per_call"].append(
             np.mean([len(tokenizer(model).encode(text, add_special_tokens=False)) for text in reasoning])
             if any(reasoning) else 0.0)
     return {
-        "copied_share": float(np.mean(shares["copied_share"])),
-        "distinct_substitute_share": float(np.mean(shares["distinct_substitute_share"])),
+        "copied_share_per_call": float(np.mean(shares["copied_share_per_call"])),
+        "distinct_substitute_share_per_call": float(np.mean(shares["distinct_substitute_share_per_call"])),
         "malformed_replies": int(sum(shares["malformed_replies"])),
         "reasoning_tokens_per_call": float(np.mean(shares["reasoning_tokens_per_call"])),
     }
 
 
-def generation_summary(dataset: str, variant: str) -> dict:
+def tracked_generation_summary(dataset: str, variant: str) -> dict:
     """Speed and failed replies of a variant's three generations: rates averaged, counts summed."""
-    runs = [tracked_runs()[0][(variant, dataset, seed)] for seed in seeds()]
+    runs = [tracked_run(0, variant, dataset, seed) for seed in seeds()]
     return {
         "seconds_per_substitute": float(np.mean([r["metrics.seconds_per_substitute"] for r in runs])),
         "seconds_per_substitute_min": float(min(r["metrics.seconds_per_substitute"] for r in runs)),
@@ -377,10 +398,10 @@ def generation_summary(dataset: str, variant: str) -> dict:
 
 def comparisons(dataset: str) -> list:
     """The comparisons of one dataset as (clause, variant, against, level, reading rule)."""
-    clause = {"synthetic-pii": None, "conll2003": "Q2"}[dataset]
-    rows = [(clause or c, v, REFERENCE, DECISIVE_LEVEL, non_inferiority_outcome) for c, v in NEWER_MODELS.items()]
-    rows.append((clause, CHEAPER_REFERENCE, REFERENCE, DECISIVE_LEVEL, non_inferiority_outcome))
-    if dataset == "synthetic-pii":
+    rows = [(c if dataset == VERDICT_DATASET else "Q2", v, REFERENCE, DECISIVE_LEVEL, non_inferiority_outcome)
+            for c, v in NEWER_MODELS.items()]
+    rows.append((None, CHEAPER_REFERENCE, REFERENCE, DECISIVE_LEVEL, non_inferiority_outcome))
+    if dataset == VERDICT_DATASET:
         rows.append(("C7", THINKING, THINKING_OFF, DIAGNOSTIC_LEVEL, two_sided_outcome))
     return rows
 
@@ -392,46 +413,43 @@ def difference_rows(dataset: str, two_level: bool, reference_holds: bool) -> lis
     for clause, variant, against, level, outcome in comparisons(dataset):
         row = {"variant": variant, "clause": clause, "against": against, "level": level}
         if variant in NOT_RUN:
-            rows.append({**row, **({"outcome": "undecided"} if dataset == "synthetic-pii" else {})})
+            rows.append({**row, **({"outcome": "undecided"} if dataset == VERDICT_DATASET else {})})
             continue
         comparison = compare(dataset, variant, against, level)
-        low, high = (comparison["two_level_ci_low"], comparison["two_level_ci_high"]) if two_level else (
-            comparison["ci_low"], comparison["ci_high"])
+        reading = {"interval_read": "two-level" if two_level else "sentence"}
+        low, high = read_interval({**comparison, **reading})
         # a measured question (Q2) carries no verdict word; no clause is read when the reference fails (D3)
-        reading = {} if dataset != "synthetic-pii" else {
-            "interval_read": "two-level" if two_level else "sentence",
-            "outcome": outcome(low, high) if reference_holds else "undecided",
-        }
+        if dataset == VERDICT_DATASET:
+            reading["outcome"] = outcome(low, high) if reference_holds else None
         rows.append({
             **row, "exact_f1": float(f1_by_seed(exact_counts(dataset, variant)).mean()), **comparison, **reading,
-            **generation_summary(dataset, variant), **substitute_shares(dataset, variant),
+            **tracked_generation_summary(dataset, variant), **substitute_shares(dataset, variant),
         })
     rows.append({
         "variant": REFERENCE, "clause": None, "against": None, "level": None,
         "exact_f1": float(f1_by_seed(exact_counts(dataset, REFERENCE)).mean()),
-        **generation_summary(dataset, REFERENCE), **substitute_shares(dataset, REFERENCE),
+        **tracked_generation_summary(dataset, REFERENCE), **substitute_shares(dataset, REFERENCE),
     })
     return rows
 
 
 def reference_holds() -> bool:
     """Whether the regenerated reference passes D3: no more than 0.03 below the paper set on Synthetic PII."""
-    f1 = f1_by_seed(exact_counts("synthetic-pii", REFERENCE)).mean()
+    f1 = f1_by_seed(exact_counts(VERDICT_DATASET, REFERENCE)).mean()
     return f1 >= PAPER_REFERENCE_F1 - REFERENCE_DROP
 
 
-def clause_reading_rows(synthetic: list, conll: list, spread: list) -> list:
+def clause_reading_rows(synthetic: list, conll: list, pooled: dict) -> list:
     """One reading per clause and qualifier, for the record's predictions block."""
     rows = []
     for r in synthetic:
         if r["clause"] in NEWER_MODELS or r["clause"] == "C7":
-            low, high = ("two_level_ci_low", "two_level_ci_high") if r.get("interval_read") == "two-level" else (
-                "ci_low", "ci_high")
+            low, high = read_interval(r)
             rows.append({
                 "clause": r["clause"],
                 "qualifier": f"{r['variant']} minus {r['against']}, {r['level']:.1%} interval"
                 + (", not run on the generation path (D7)" if r["variant"] in NOT_RUN else ""),
-                "value": r.get("exact_f1_difference"), "ci_low": r.get(low), "ci_high": r.get(high),
+                "value": r.get("exact_f1_difference"), "ci_low": low, "ci_high": high,
                 "bar": None, "margin": MARGIN, "outcome": r["outcome"],
             })
 
@@ -439,7 +457,7 @@ def clause_reading_rows(synthetic: list, conll: list, spread: list) -> list:
     for dataset in DATASETS:
         rows.append({
             "clause": "Q1", "qualifier": f"pooled standard deviation of exact F1 over seeds, {dataset}",
-            "value": spread[-1][f"{dataset.replace('-', '_')}_exact_f1_sd"], "ci_low": None, "ci_high": None, "bar": None, "margin": None,
+            "value": pooled[dataset]["exact_f1_sd"], "ci_low": None, "ci_high": None, "bar": None, "margin": None,
             "outcome": "answered",
         })
 
@@ -448,7 +466,7 @@ def clause_reading_rows(synthetic: list, conll: list, spread: list) -> list:
         if r["clause"] == "Q2" and r["variant"] in NEWER_MODELS.values() and r["variant"] not in NOT_RUN:
             rows.append({
                 "clause": "Q2", "qualifier": f"{r['variant']} minus {r['against']}, {r['level']:.1%} interval",
-                "value": r["exact_f1_difference"], "ci_low": r["ci_low"], "ci_high": r["ci_high"],
+                "value": r["exact_f1_difference"], "ci_low": read_interval(r)[0], "ci_high": read_interval(r)[1],
                 "bar": None, "margin": None, "outcome": "answered",
             })
     return rows
@@ -458,6 +476,7 @@ def verdict_rows(synthetic: list) -> list:
     """The verdict rule of D4 per variant: a better model first, the fastest if several; else the fastest
     equivalent model faster than the reference; else the reference stays."""
     reference = next(r for r in synthetic if r["variant"] == REFERENCE)
+    cheaper = next(r for r in synthetic if r["variant"] == CHEAPER_REFERENCE)
     newer = [r for r in synthetic if r["clause"] in NEWER_MODELS]
     better = [r for r in newer if r["outcome"] == "better"]
     faster = [r for r in newer if r["outcome"] == "equivalent"
@@ -470,9 +489,28 @@ def verdict_rows(synthetic: list) -> list:
             "variant": r["variant"], "clause": r["clause"],
             "role": "baseline" if r is reference else "variant",
             "adopted": "yes" if r is pick else "no",
-            "exact_f1_difference": r.get("exact_f1_difference"), "ci_low": r.get("ci_low"),
-            "ci_high": r.get("ci_high"), "outcome": r.get("outcome"),
+            "exact_f1_difference": r.get("exact_f1_difference"), "ci_low": read_interval(r)[0],
+            "ci_high": read_interval(r)[1], "outcome": r.get("outcome"),
             "seconds_per_substitute": r.get("seconds_per_substitute"),
+            "faster_than_cheaper_model": None if r.get("seconds_per_substitute") is None
+            else r["seconds_per_substitute"] < cheaper["seconds_per_substitute"],
+        })
+    return rows
+
+
+def resampling_seed_rows(synthetic: list) -> list:
+    """Per variant read against the margin, its sentence-interval lower end over several resampling seeds,
+    and how many of them read equivalent: how far the reading moves with the resampling seed alone."""
+    rows = []
+    for r in synthetic:
+        if r["level"] != DECISIVE_LEVEL or r["variant"] in NOT_RUN:
+            continue
+        a, b = exact_counts(VERDICT_DATASET, r["variant"]), exact_counts(VERDICT_DATASET, r["against"])
+        lows = [paired_bootstrap(a, b, n=RESAMPLES, seed=s, level=DECISIVE_LEVEL)[1] for s in SENSITIVITY_SEEDS]
+        rows.append({
+            "variant": r["variant"], "clause": r["clause"], "resampling_seeds": len(lows),
+            "ci_low_min": float(min(lows)), "ci_low_max": float(max(lows)),
+            "seeds_reading_equivalent": sum(low > -MARGIN for low in lows),
         })
     return rows
 
@@ -511,20 +549,21 @@ def signed(value: float) -> str:
 
 def draw_difference_figure(synthetic: list) -> None:
     """Each model's difference in exact F1 on Synthetic PII from its comparison model, with the margin band."""
-    groups = {DECISIVE_LEVEL: "newer models, 98.3% CI", DIAGNOSTIC_LEVEL: "thinking on vs off, 95% CI"}
+    decisive, diagnostic = f"{DECISIVE_LEVEL:.1%} CI", f"{DIAGNOSTIC_LEVEL:.0%} CI"
+    groups = {"newer": f"newer models, {decisive}", "C7": f"thinking on vs off, {diagnostic}"}
     records = []
     for r in synthetic:
         if r["clause"] is None and r["variant"] == REFERENCE:
             continue
-        group = groups[r["level"]] if r["clause"] else "smaller Gemma3, 98.3% CI"
+        group = groups["C7" if r["clause"] == "C7" else "newer"] if r["clause"] else f"smaller Gemma3, {decisive}"
         if r["variant"] in NOT_RUN:
             records.append({"label": r["variant"], "group": group, "estimate": None, "low": None, "high": None,
                             "text": "not run, undecided"})
             continue
         records.append({
             "label": r["variant"], "group": group, "estimate": r["exact_f1_difference"],
-            "low": r["ci_low"], "high": r["ci_high"],
-            "text": f"{signed(r['exact_f1_difference'])} [{signed(r['ci_low'])}, {signed(r['ci_high'])}], "
+            "low": read_interval(r)[0], "high": read_interval(r)[1],
+            "text": f"{signed(r['exact_f1_difference'])} [{signed(read_interval(r)[0])}, {signed(read_interval(r)[1])}], "
                     f"{r['outcome']}",
         })
 
@@ -534,10 +573,10 @@ def draw_difference_figure(synthetic: list) -> None:
             title="Exact F1 difference from reference",
             xlabel="model minus reference, exact F1 on Synthetic PII",
             ylabel="model",
-            vspans={"xmin": -MARGIN, "xmax": MARGIN, "label": "margin \u00b10.02"},
+            vspans={"xmin": -MARGIN, "xmax": MARGIN, "label": f"margin \u00b1{MARGIN}, read two-sided for thinking on vs off"},
             # the bound C1-C6 read against, dashed and dark; zero thin and solid
             vlines=[
-                {"x": -MARGIN, "label": "non-inferiority bound \u22120.02",
+                {"x": -MARGIN, "label": f"non-inferiority bound \u2212{MARGIN}, read by the other rows",
                  "style": {"plot_vline_style": "dashed", "plot_vline_width": 1.4, "plot_vline_color": "#1f252f",
                            "plot_vline_alpha": 1.0}},
                 {"x": 0, "style": {"plot_vline_style": "solid", "plot_vline_width": 0.6}},
@@ -574,20 +613,22 @@ def main():
             save_table(rows, TABLES_DIR / f"dataset-{dataset}-{kind}.csv")
 
     # the spread between seeds decides which interval D2 reads (Q1)
-    spread = seed_spread_rows()
+    spread, pooled = seed_spread_rows()
     save_table(spread, TABLES_DIR / "seed-spread-by-variant.csv")
+    save_table(list(pooled.values()), TABLES_DIR / "seed-spread-pooled-by-dataset.csv")
 
     # the reference check (D3), then every comparison
     holds = reference_holds()
     print(f"reference check (D3): {'holds' if holds else 'fails, no clause is read'}")
-    synthetic = difference_rows("synthetic-pii", spread_exceeds_prediction(spread, "synthetic-pii"), holds)
-    conll = difference_rows("conll2003", spread_exceeds_prediction(spread, "conll2003"), holds)
+    synthetic = difference_rows(VERDICT_DATASET, spread_exceeds_prediction(pooled, VERDICT_DATASET), holds)
+    conll = difference_rows("conll2003", spread_exceeds_prediction(pooled, "conll2003"), holds)
     save_table(synthetic, TABLES_DIR / "synthetic-pii-f1-difference-by-variant.csv")
     save_table(conll, TABLES_DIR / "conll2003-f1-difference-by-variant.csv")
 
     # the standard tables
-    save_table(clause_reading_rows(synthetic, conll, spread), TABLES_DIR / "clause-readings.csv")
+    save_table(clause_reading_rows(synthetic, conll, pooled), TABLES_DIR / "clause-readings.csv")
     save_table(verdict_rows(synthetic), TABLES_DIR / "verdict-by-variant.csv")
+    save_table(resampling_seed_rows(synthetic), TABLES_DIR / "resampling-seed-lower-end-by-variant.csv")
     save_table(audit_rows(), TABLES_DIR / "audit-count-by-check.csv")
 
     # the figure the comparisons rest on

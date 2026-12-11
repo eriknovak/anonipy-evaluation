@@ -30,7 +30,13 @@ EXPERIMENTS = next(p for p in Path(__file__).resolve().parents if p.name == "exp
 TOOLS = EXPERIMENTS / "tools"
 sys.path.insert(0, str(TOOLS if (TOOLS / "create_assets.py").is_file() else EXPERIMENTS))
 
-from analysis_helpers import dataset_fields_rows, dataset_statistics_rows, dataset_summary_rows, entity_chars  # noqa: E402
+from analysis_helpers import (  # noqa: E402
+    dataset_fields_rows,
+    dataset_statistics_rows,
+    dataset_summary_rows,
+    entity_chars,
+    without_spaces,
+)
 from create_assets import FULL_WIDTH, ONE_COLUMN, Claim, save_figure  # noqa: E402
 from table_rules import check_table  # noqa: E402
 
@@ -367,11 +373,6 @@ def scoring_fix_rows(runs: list, passing: set) -> list:
             })
 
     return sorted(rows, key=lambda row: -row["exact_f1_inflation"])
-
-
-def without_spaces(text: str) -> str:
-    """The text with all whitespace removed; gold texts are tokens joined by spaces, replacement texts are raw."""
-    return "".join(text.split())
 
 
 def single_sentence_texts(source_gold: list) -> set:

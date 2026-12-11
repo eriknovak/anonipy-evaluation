@@ -35,6 +35,11 @@ def file_sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def without_spaces(text: str) -> str:
+    """The text with all whitespace removed; gold texts are tokens joined by spaces, replacement texts are raw."""
+    return "".join(text.split())
+
+
 def record_branch(experiment_dir: Path) -> str:
     """The experiment's branch, from its record; a snapshot checkout is detached."""
     record = experiment_dir / "README.md"

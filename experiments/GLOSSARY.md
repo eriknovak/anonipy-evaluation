@@ -49,23 +49,36 @@ term; never remove one a record still uses.
 - **Failed search**: a source entity whose substitute is not found in the substituted sentence, so it drops out of the rebuilt gold; often the source text was never replaced at all.
 - **Merged entity**: two source entities that received the same substitute, so the rebuilt gold holds one entity where the source held two.
 - **Fixed scoring**: the earlier experiment's corrected exact matching, which counts nothing for a sentence with no gold and no predicted entity, where the paper's code counted a full hit.
+- **Seeded run** (generation): one complete pass of a model over a test set, giving every entity a substitute, started from one run seed.
+- **The paper's set**: the substituted test set the paper under evaluation built with one model, re-scored by the earlier experiment; the paper compared 18 locally run models.
+- **Read beside**: a variant reported next to the tested comparisons but tested by none, so it cannot change the verdict.
 - **Run seed**: the number one generation of a model starts from; each request's sampling seed is derived from it, the sentence and the entity, so a rerun repeats every substitute.
 - **Cut-off reply**: a reply stopped at the token limit before it finished, so it holds no complete substitute.
 - **Schema-breaking reply**: a reply that does not hold the requested one-field JSON object; its whole text is kept as the substitute and flagged.
+- **Plausibility** (plausible): in these records, how often the fine-tuned GLiNER still finds a substitute as the right kind of entity, measured by exact F1 on the rebuilt test set; not a human judgement.
+- **Generation path**: everything that turns a source entity into a substitute: the prompt, the engine that serves the model, the reply schema and the seeding.
+- **Ollama**: a tool that runs language models on a local machine; the paper generated its substitutes through it.
 - **Copied substitute** (copied share): a substitute equal to its source text, so the entity is left in place; the copied share is their part of all substitutes.
 - **Distinct substitute share**: the part of substitutes that only one distinct source text received; a low share means a model reuses the same few substitutes.
 - **Lost entity** (lost as misses): a source entity missing from the rebuilt gold of its sentence; counted as a miss, it charges the model for substitutes the rebuild could not place.
 - **Regenerated reference**: Gemma3-12B generating its substitutes again on this experiment's generation path, three times, as the model every newer model is compared with.
+- **Tokenizer**: the part of a language model that splits text into the tokens it reads and writes; token counts here use each model's own tokenizer.
 - **vLLM**: an open-source engine that serves a language model on a GPU and answers many requests in one batch.
 - **Thinking mode** (reasoning, thinking on): a setting of reasoning models such as Qwen3 that lets the model write out its reasoning before the answer; only the answer is kept as the substitute.
 
 ## Other
 
-- **Clause**: one prediction a record states before its runs, such as a hypothesis H1 or a question Q1; a finding reads a clause when it reports the quantity the clause names.
+- **Clause**: one prediction a record states before its runs, such as a hypothesis H1, a comparison C1 or a question Q1; a finding reads a clause when it reports the quantity the clause names.
 - **Reproduction check** (Table 1 check, reproduction gate): the test that the paper's scoring, recomputed from the saved predictions, matches the paper's Table 1 within 0.005; a test set that fails it is left out of the fixed-score tables.
 - **Separated**: a difference whose Holm-adjusted permutation p is below 0.05; a pair not tested has no p and is neither.
 - **Label filter**: the set of entity labels kept when scoring; the two-label filter keeps person and organization only.
 - **Tracked run**: an MLflow run on a pushed commit that a finding may cite, as opposed to a scratch run made while building the code.
+- **Diagnostic clause** (diagnostic): a clause whose reading explains the result but never moves the verdict; a decisive clause decides it.
+- **Measured clause** (measured): a clause read by reporting a quantity and its spread, with no test against a bar or margin.
+- **Finding weight** (key, supporting, minor): a key finding decides a clause; a supporting one qualifies a named key finding; a minor one is worth noting only.
+- **Pivot**: closing a round because a finding calls for a different design under the same question.
+- **Reference check**: the test, set before the runs, that the regenerated Gemma3-12B scores no more than 0.03 exact F1 below the paper's Gemma3-12B set on Synthetic PII.
+- **Run map**: the config listing every generated test set to predict, with its variant, dataset and seed.
+- **Bonferroni split**: dividing the error rate over the comparisons made, so 5% over six comparisons gives a 98.3% interval per comparison.
 - **Variant** (arm): one version of the method an experiment compares, declared in `variants.yaml` before its runs, with a round and an optional parent it changes.
 
-<one line per term no group takes; several related ones become a group>
