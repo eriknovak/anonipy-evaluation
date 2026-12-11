@@ -95,6 +95,15 @@ def test_fields_other_than_text_and_gold_are_kept():
     assert test_set[0]["text"] == "Bob left."
 
 
+def test_language_without_spacy_rules_rebuilds_with_the_multi_language_tokenizer():
+    test_set = [{**sentence("Ġorġ Borg mar.", ["Ġorġ", "Borg", "mar", "."], [[0, 1, "person"]]), "language": "Maltese"}]
+
+    rebuilt = rebuild_test_set(test_set, [substitute(0, 0, 1, "Marija Vella")])
+
+    assert rebuilt[0]["tokenized_text"] == ["Marija", "Vella", "mar", "."]
+    assert rebuilt[0]["ner"] == [[0, 1, "person"]]
+
+
 @pytest.mark.parametrize("dataset", ["synthetic-pii", "conll2003"])
 def test_reproduces_paper_test_set_where_entity_text_is_unique(dataset):
     original_path = PAPER_TEST_SETS / f"{dataset}-test-sets" / "original.json"

@@ -1,0 +1,74 @@
+# The run map of the generation runs, read by the earlier experiment's
+# new-models-substitution/generate_substituted_test_sets.py. The sampling and
+# every variant's settings are the earlier experiment's, unchanged, so its
+# substitutes on Synthetic PII and CoNLL-2003 are reused (D5).
+#
+# type: the MLflow type tag of the generation runs
+# originals: each dataset's original test set, relative to the repository root,
+#   checked against the SHA256SUMS two folders above it in a tracked run;
+#   Synthetic PII and CoNLL-2003 are listed for the seed-0 repeat check only
+# paths: file templates relative to the repository root, filled with the run's
+#   tier (scratch or tracked), dataset, variant and seed
+# generation: shared by every variant: the sampling temperature and top-p, the
+#   run seeds each variant generates with, and the vllm.LLM arguments every
+#   variant starts from (gpu_memory_utilization, the share of the GPU's memory
+#   the model and its cache may take)
+# variants: one entry per variant of variants.yaml, the arguments of vllm_engine:
+#   model: the Hugging Face model id
+#   max_tokens: the most tokens a reply may generate; a reply cut at this limit
+#     is flagged and counted
+#   chat_template_kwargs: enable_thinking, off for Qwen3
+#   engine_kwargs: arguments of vllm.LLM: max_model_len, the longest prompt plus
+#     reply; the Mistral formats its model card asks for
+
+type: metric-validity
+
+originals:
+  synthetic-pii: data/experiments/fixed-scoring-significance/raw/synthetic-pii-test-sets/original.json
+  conll2003: data/experiments/fixed-scoring-significance/raw/conll2003-test-sets/original.json
+  mapa: data/experiments/substitute-quality-metrics/final/mapa-test/original.json
+  tab: data/experiments/substitute-quality-metrics/final/tab-test/original.json
+  ssj500k: data/experiments/substitute-quality-metrics/final/ssj500k-test/original.json
+
+paths:
+  substitutes: data/experiments/substitute-quality-metrics/generations/{tier}/{dataset}/{variant}/seed{seed}-substitutes.jsonl
+  test_set: data/experiments/substitute-quality-metrics/generations/{tier}/{dataset}/{variant}/seed{seed}-test-set.json
+
+generation:
+  temperature: 0.7
+  top_p: 0.95
+  seeds: [0, 1, 2]
+  # one 96 GB GPU per run: the model and its cache may take 95% of it
+  engine_kwargs: {gpu_memory_utilization: 0.95}
+
+variants:
+  gemma3-12b-vllm:
+    model: google/gemma-3-12b-it
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  gemma3-4b-vllm:
+    model: google/gemma-3-4b-it
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  qwen3-8b:
+    model: Qwen/Qwen3-8B
+    max_tokens: 128
+    chat_template_kwargs: {enable_thinking: false}
+    engine_kwargs: {max_model_len: 2048}
+  qwen3-14b:
+    model: Qwen/Qwen3-14B
+    max_tokens: 128
+    chat_template_kwargs: {enable_thinking: false}
+    engine_kwargs: {max_model_len: 2048}
+  gemma3n-e4b:
+    model: google/gemma-3n-E4B-it
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  mistral-small-24b:
+    model: mistralai/Mistral-Small-3.2-24B-Instruct-2506
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048, tokenizer_mode: mistral, config_format: mistral, load_format: mistral}
+  olmo2-13b:
+    model: allenai/OLMo-2-1124-13B-Instruct
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}

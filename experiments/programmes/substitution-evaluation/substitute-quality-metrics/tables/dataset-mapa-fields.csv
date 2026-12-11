@@ -1,0 +1,7 @@
+field,type,distinct,values
+text,text,,
+language,categorical,21,Estonian; Greek; Latvian; Danish; Finnish
+tokenized_text,text,,
+ner,text,,
+document,categorical,41,205542_et.txt; 205542_el; 205542_fi.txt; 205542_lv; 205542_da.txt
+sentence_number,numeric,,

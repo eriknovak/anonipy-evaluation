@@ -3,9 +3,11 @@ import sys
 from pathlib import Path
 
 import pytest
+import yaml
 
 REPO_DIR = Path(__file__).resolve().parents[1]
 EXPERIMENT_DIR = REPO_DIR / "experiments" / "programmes" / "substitution-evaluation" / "new-models-substitution"
+QUALITY_DIR = EXPERIMENT_DIR.parent / "substitute-quality-metrics"
 sys.path.insert(0, str(EXPERIMENT_DIR))
 
 import generate_substituted_test_sets as generation  # noqa: E402
@@ -32,3 +34,24 @@ def test_model_weights_sizes_the_downloaded_copy_when_the_repo_holds_another(mon
 
     assert revision == "abc123"
     assert gigabytes == pytest.approx(2048 / generation.BYTES_PER_GIGABYTE)
+
+
+def test_a_config_sends_its_runs_to_the_experiment_that_holds_it():
+    experiment_dir, mlflow_experiment, variants_path = generation.config_experiment(
+        QUALITY_DIR / "configs" / "generation.yaml"
+    )
+
+    assert experiment_dir == QUALITY_DIR
+    assert mlflow_experiment == "anonipy-evaluation/substitute-quality-metrics"
+    assert variants_path == QUALITY_DIR / "variants.yaml"
+
+
+def test_the_quality_experiment_generates_every_variant_with_the_earlier_settings():
+    # D5: the earlier substitutes are reused, so the settings must not move
+    earlier = yaml.safe_load((EXPERIMENT_DIR / "configs" / "baseline-model.yaml").read_text(encoding="utf8"))
+    quality = yaml.safe_load((QUALITY_DIR / "configs" / "generation.yaml").read_text(encoding="utf8"))
+    declared = yaml.safe_load((QUALITY_DIR / "variants.yaml").read_text(encoding="utf8"))["variants"]
+
+    assert quality["generation"] == earlier["generation"]
+    assert set(quality["variants"]) == set(declared)
+    assert {name: earlier["variants"][name] for name in declared} == quality["variants"]

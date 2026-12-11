@@ -1,0 +1,5 @@
+field,type,distinct,values
+text,text,,
+language,categorical,1,English
+tokenized_text,text,,
+ner,text,,

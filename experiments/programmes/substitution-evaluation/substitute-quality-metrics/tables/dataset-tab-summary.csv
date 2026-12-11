@@ -1,0 +1,8 @@
+statistic,value,note
+chunks,770,each substituted set holds the same units
+labels,5,
+entities,6535,gold spans of the kept labels
+documents,127,the unit the bootstrap resamples
+dropped entities,1030,"labels the dataset does not keep: DEM, MISC, QUANTITY"
+entities with changed text,317,"spaCy tokens joined by spaces differ from the source text, as when a hyphen is split off"
+units without a kept entity,17,left out of the test set

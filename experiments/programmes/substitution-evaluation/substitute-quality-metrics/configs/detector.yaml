@@ -1,0 +1,15 @@
+# The detector that scores every test set, and its gate (D3).
+#
+# model: the Hugging Face id of the multilingual GLiNER
+# revision: the model's commit, pinned so a later upload cannot move the scores
+# threshold: the GLiNER prediction threshold
+# gate_f1: the exact F1 a dataset's original test set must reach for the
+#   dataset to enter the average
+# predictions: the predictions file template, relative to the repository root,
+#   filled with the run's tier, dataset and test set name
+
+model: urchade/gliner_multi-v2.1
+revision: 443d26d654e0324125a96bebd8e796c14ff2efe6
+threshold: 0.5
+gate_f1: 0.5
+predictions: data/experiments/substitute-quality-metrics/predictions/{tier}/{dataset}/{test_set}.jsonl

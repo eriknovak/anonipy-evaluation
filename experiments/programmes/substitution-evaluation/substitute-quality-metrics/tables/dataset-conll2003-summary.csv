@@ -1,0 +1,4 @@
+statistic,value,note
+sentences,2756,each substituted set holds the same units
+labels,3,
+entities,4946,gold spans of the kept labels

@@ -60,6 +60,12 @@ term; never remove one a record still uses.
 - **Ollama**: a tool that runs language models on a local machine; the paper generated its substitutes through it.
 - **Copied substitute** (copied share): a substitute equal to its source text, so the entity is left in place; the copied share is their part of all substitutes.
 - **Distinct substitute share**: the part of substitutes that only one distinct source text received; a low share means a model reuses the same few substitutes.
+- **Near-copied substitute** (near-copy, near-copied share): a substitute whose edit similarity with its source text, ignoring case, is 0.85 or more, such as "Ivan Horvath" for "Ivan Horvat"; copies are near-copies too.
+- **Edit similarity**: one minus the share of characters that must change to turn one string into another, so 1 means equal; Python's difflib ratio computes it.
+- **Protected exact F1**: exact F1 in which a gold entity whose substitute is a near-copy of its source counts as a miss, even when GLiNER finds it; it charges a model for leaving entities in place.
+- **Multilingual GLiNER**: the public GLiNER urchade/gliner_multi-v2.1, used without fine-tuning to score every dataset with one detector.
+- **Distinct substitutes per source entity**: the number of distinct substitutes a model gave, divided by the number of distinct source texts, per label; below 1 means it gave the same substitute to different sources.
+- **Top-five substitute share**: the part of all substitutes taken by the five most frequent ones; a high share means a model falls back on a few fillers.
 - **Lost entity** (lost as misses): a source entity missing from the rebuilt gold of its sentence; counted as a miss, it charges the model for substitutes the rebuild could not place.
 - **Regenerated reference**: Gemma3-12B generating its substitutes again on this experiment's generation path, three times, as the model every newer model is compared with.
 - **Tokenizer**: the part of a language model that splits text into the tokens it reads and writes; token counts here use each model's own tokenizer.

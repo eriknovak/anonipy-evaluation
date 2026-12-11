@@ -1,0 +1,7 @@
+statistic,value,note
+sentences,318,each substituted set holds the same units
+labels,3,
+entities,576,gold spans of the kept labels
+dropped entities,44,"labels the dataset does not keep: deriv-per, misc"
+entities with changed text,6,"spaCy tokens joined by spaces differ from the source text, as when a hyphen is split off"
+units without a kept entity,575,left out of the test set

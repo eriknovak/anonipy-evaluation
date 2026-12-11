@@ -5,17 +5,24 @@ substitute per entity of the original test set, rebuilds the test set from
 them, saves both, and logs the run's speed, weight size and failed replies to
 MLflow, one nested run per seed.
 
+The config names the experiment the runs belong to: it sits in that
+experiment's configs/ folder, the variants come from the variants.yaml beside
+it, and the runs go to the MLflow experiment named after its folder.
+
 Args:
-    --dataset   synthetic-pii or conll2003
-    --variant   a variant of variants.yaml that has an entry in the config
-    --config    the run map (default configs/baseline-model.yaml): `paths` holds
-                the output file templates; `generation` holds temperature, top_p,
-                seeds and engine_kwargs, shared by every variant; `variants` holds
-                each variant's model and the other arguments of vllm_engine
-                (max_tokens, thinking_token_budget, chat_template_kwargs, and
-                engine_kwargs, which win over the shared ones)
+    --dataset   a dataset the config lists under `originals`
+    --variant   a variant of the experiment's variants.yaml that has an entry in the config
+    --config    the run map (default configs/baseline-model.yaml): `type` is the
+                runs' MLflow type tag; `originals` holds each dataset's original
+                test set, checked against the SHA256SUMS two folders above it in a
+                tracked run; `paths` holds the output file templates; `generation`
+                holds temperature, top_p, seeds and engine_kwargs, shared by every
+                variant; `variants` holds each variant's model and the other
+                arguments of vllm_engine (max_tokens, thinking_token_budget,
+                chat_template_kwargs, and engine_kwargs, which win over the
+                shared ones)
     --seeds     the run seeds (default: the config's seeds)
-    --test_set  the original test set (default: the earlier experiment's copy)
+    --test_set  another test set in the same format (scratch runs only)
     --limit     generate only for the first N sentences (scratch runs only)
     --tier      scratch or tracked, the run's tier tag and its output folder
 
@@ -56,11 +63,8 @@ from src.utils.vllm_label_generator import generate_substitutes, generation_summ
 # ======================================
 
 
-MLFLOW_EXPERIMENT = "anonipy-evaluation/new-models-substitution"
+MLFLOW_PROJECT = "anonipy-evaluation"
 CONFIG_PATH = EXPERIMENT_DIR / "configs" / "baseline-model.yaml"
-VARIANTS_PATH = EXPERIMENT_DIR / "variants.yaml"
-# the original test sets as the earlier experiment copied them from the first author
-COPIED_DIR = REPO_DIR / "data" / "experiments" / "fixed-scoring-significance" / "raw"
 # the libraries whose versions can move the substitutes (D5)
 LOGGED_LIBRARIES = ["vllm", "transformers", "torch"]
 BYTES_PER_GIGABYTE = 1024**3
@@ -69,6 +73,12 @@ BYTES_PER_GIGABYTE = 1024**3
 # ======================================
 # Helpers
 # ======================================
+
+
+def config_experiment(config_path: Path) -> tuple:
+    """The folder, MLflow experiment and variants file of the experiment a config belongs to."""
+    experiment_dir = Path(config_path).resolve().parents[1]
+    return experiment_dir, f"{MLFLOW_PROJECT}/{experiment_dir.name}", experiment_dir / "variants.yaml"
 
 
 def model_weights(model: str) -> tuple:
@@ -90,11 +100,11 @@ def model_weights(model: str) -> tuple:
 
 def get_args():
     parser = ArgumentParser(description="Generate substituted test sets with one model, once per seed")
-    parser.add_argument("--dataset", choices=["synthetic-pii", "conll2003"], required=True, help="the dataset")
+    parser.add_argument("--dataset", type=str, required=True, help="a dataset of the config's originals")
     parser.add_argument("--variant", type=str, required=True, help="a variant of variants.yaml")
     parser.add_argument("--config", type=str, default=str(CONFIG_PATH), help="the run map")
     parser.add_argument("--seeds", type=int, nargs="+", default=None, help="the run seeds")
-    parser.add_argument("--test_set", type=str, default=None, help="the original test set")
+    parser.add_argument("--test_set", type=str, default=None, help="another test set in the same format")
     parser.add_argument("--limit", type=int, default=None, help="generate only for the first N sentences")
     parser.add_argument("--tier", choices=["scratch", "tracked"], required=True, help="the run's tier tag")
     return parser.parse_args()
@@ -104,23 +114,28 @@ def main(args):
     tracking_uri = os.environ["MLFLOW_TRACKING_URI"]
     with open(args.config, "r", encoding="utf8") as f:
         config = yaml.safe_load(f)
-    with open(VARIANTS_PATH, "r", encoding="utf8") as f:
+    experiment_dir, mlflow_experiment, variants_path = config_experiment(args.config)
+    with open(variants_path, "r", encoding="utf8") as f:
         declared = yaml.safe_load(f)["variants"]
     if args.variant not in declared:
-        raise ValueError(f"variant {args.variant} is not declared in {VARIANTS_PATH}")
+        raise ValueError(f"variant {args.variant} is not declared in {variants_path}")
     if args.variant not in config["variants"]:
         raise ValueError(f"variant {args.variant} has no settings in {args.config}")
+    if args.dataset not in config["originals"]:
+        raise ValueError(f"dataset {args.dataset} has no original test set in {args.config}")
 
-    # a tracked run generates for every sentence of the copied original
+    # a tracked run generates for every sentence of the listed original
     if args.tier == "tracked" and (args.limit or args.test_set):
-        raise ValueError("--limit and --test_set are for scratch runs; a tracked run reads the whole copied original")
+        raise ValueError("--limit and --test_set are for scratch runs; a tracked run reads the whole listed original")
 
     # load the original test set
-    test_set_path = Path(args.test_set or COPIED_DIR / f"{args.dataset}-test-sets" / "original.json")
+    original_path = REPO_DIR / config["originals"][args.dataset]
+    test_set_path = Path(args.test_set or original_path)
     test_set_sha256 = file_sha256(test_set_path)
-    copied = copied_digests(COPIED_DIR).get(f"{args.dataset}-test-sets/original.json")
-    if args.tier == "tracked" and test_set_sha256 != copied:
-        raise ValueError(f"{test_set_path} has SHA-256 {test_set_sha256}, the copied file {copied}")
+    if args.tier == "tracked":
+        expected = copied_digests(original_path.parents[1]).get("/".join(original_path.parts[-2:]))
+        if test_set_sha256 != expected:
+            raise ValueError(f"{test_set_path} has SHA-256 {test_set_sha256}, its SHA256SUMS entry {expected}")
     with open(test_set_path, "r", encoding="utf8") as f:
         test_set = json.load(f)[: args.limit]
     if not any(example["ner"] for example in test_set):
@@ -137,12 +152,12 @@ def main(args):
 
     # tag the parent run as launch.md asks
     mlflow.set_tracking_uri(tracking_uri)
-    mlflow.set_experiment(MLFLOW_EXPERIMENT)
+    mlflow.set_experiment(mlflow_experiment)
     tags = {
         "tier": args.tier,
-        "branch": record_branch(EXPERIMENT_DIR),
+        "branch": record_branch(experiment_dir),
         "base_commit": git_value("rev-parse", "HEAD"),
-        "type": "baseline",
+        "type": config["type"],
         "variant": args.variant,
         "round": declared[args.variant]["round"],
         "model_type": "llm",

@@ -1,0 +1,8 @@
+statistic,value,note
+sentences,3227,each substituted set holds the same units
+languages,21,
+entities,5954,gold spans of the kept labels
+documents,41,the unit the bootstrap resamples
+dropped entities,24,labels the dataset does not keep: AMOUNT
+entities with changed text,210,"spaCy tokens joined by spaces differ from the source text, as when a hyphen is split off"
+units without a kept entity,7363,left out of the test set

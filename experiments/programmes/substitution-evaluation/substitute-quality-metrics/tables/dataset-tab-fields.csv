@@ -1,0 +1,9 @@
+field,type,distinct,values
+text,text,,
+language,categorical,1,English
+tokenized_text,text,,
+ner,text,,
+identifier_types,text,,
+document,categorical,127,001-57990; 001-79392; 001-105434; 001-114240; 001-57871
+annotator,categorical,8,annotator2; annotator3; annotator10; annotator1; annotator5
+chunk,numeric,,

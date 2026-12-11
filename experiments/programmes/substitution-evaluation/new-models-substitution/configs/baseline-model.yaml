@@ -2,6 +2,9 @@
 # variant generates, and which GLiNER checkpoint predicts each dataset. Frozen
 # before any model sees a test sentence (D5).
 #
+# type: the MLflow type tag of the generation runs
+# originals: each dataset's original test set, relative to the repository root:
+#   the copies of the first author's files, checked against their SHA256SUMS
 # paths: file templates relative to the repository root, filled with the run's tier
 #   (scratch or tracked), dataset, variant, seed and, for predictions, label filter
 # generation: shared by every variant: the sampling temperature and top-p, the
@@ -20,6 +23,12 @@
 #     reasoning ends; the Mistral formats its model card asks for
 # prediction: per dataset, the paper's GLiNER checkpoint and the gold label filters
 #   each test set is scored under; "none" keeps every label (D6)
+
+type: baseline
+
+originals:
+  synthetic-pii: data/experiments/fixed-scoring-significance/raw/synthetic-pii-test-sets/original.json
+  conll2003: data/experiments/fixed-scoring-significance/raw/conll2003-test-sets/original.json
 
 paths:
   substitutes: data/experiments/new-models-substitution/generations/{tier}/{dataset}/{variant}/seed{seed}-substitutes.jsonl
