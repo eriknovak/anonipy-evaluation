@@ -8,7 +8,7 @@ base_commit: faec1d3
 status: concluded
 kind:
 ticket:
-pr:
+pr: "#3"
 mlflow: http://localhost:5050/#/experiments/4
 builds_on: [new-models-substitution]
 varies: []
