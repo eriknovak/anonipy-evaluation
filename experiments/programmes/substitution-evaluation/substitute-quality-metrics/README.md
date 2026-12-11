@@ -33,7 +33,7 @@ concluded:
 - **Decision it informs**: Which local model the paper names as best and the anonipy library may recommend, and whether the paper's evaluation reports a copy-charged score over five datasets, with repetition counts, in place of GLiNER F1 on Synthetic PII alone.
 - **Builds on**:
   - `new-models-substitution`: it found four newer models equivalent to Gemma3-12B on Synthetic PII, but counted a copied entity as found and read one test set only; this experiment charges copies and adds three datasets.
-- **Disclosure**: numbers seen: before these clauses were written, the copied and near-copied shares and the repetition counts of every model's seed-0 substitutes from the earlier experiment were computed on Synthetic PII and CoNLL-2003 ([scoping table](tables/scoping-substitute-metrics.csv)); Qwen3-8B copied 8.2% of Synthetic PII entities and Gemma3-12B 0.1%. No model has been scored on the three new datasets.
+- **Disclosure**: numbers seen: before these clauses were written, the copied and near-copied shares and the repetition counts of every model's seed-0 substitutes from the earlier experiment were computed on Synthetic PII and CoNLL-2003 ([scoping table](tables/scoping-substitute-metrics.csv)); Qwen3-8B copied 8.2% of Synthetic PII entities and Gemma3-12B 0.1%. No model has been scored on the three new datasets. Correction, 2026-12-11: the scoping table holds all three seeds of both old datasets, not seed 0 alone; the seeds agree to within a point.
 - **Statement**: At least one newer model still matches Gemma3-12B within 0.02 copy-charged F1 averaged over the datasets, and the paper's single score gives a different verdict for at least one model.
 - **Rationale**:
   - **The earlier score rewards copying.** GLiNER finds a copied entity as readily as a real substitute, so a model that leaves names in place loses no F1; Qwen3-8B copied about one Synthetic PII entity in twelve and still read equivalent.
@@ -283,6 +283,7 @@ concluded:
   - **Every newer model scores below Gemma3-12B on the copy-charged average, and no interval reaches zero.** Qwen3-14B and Mistral Small 24B come nearest, about 0.02 below it. OLMo 2 13B is furthest, and more than half of its loss comes from TAB.
   - **[C1], [C3] and [C5] are worse, and [C2], [C4] and [C6] are undecided.** Qwen3-8B, Gemma 3n E4B and OLMo 2 13B have intervals wholly below −0.02, the non-inferiority margin ([D1]). The intervals of Qwen3-14B, Mistral Small 24B and Gemma3-4B cross −0.02 but not zero. So undecided here means a loss the data cannot place on either side of 0.02. The per-dataset floor of [D7] fails only a model that would otherwise pass, so it changes no word; Gemma3-4B's loss on TAB lies below it.
   - **Leaving out CoNLL-2003 would overturn one word.** With each dataset left out in turn ([leave-one-dataset-out table](tables/protected-f1-difference-by-left-out-dataset.csv)), Qwen3-14B reads equivalent only without CoNLL-2003, the dataset where two detectors disagree ([F3]). Gemma 3n E4B turns undecided without CoNLL-2003 or MAPA. Qwen3-8B and OLMo 2 13B read worse in every cut.
+  - **Three checks set beside the clauses change no word.** Counting lost entities as misses ([lost-entity table](tables/lost-entity-difference-by-variant.csv)), resampling seeds as well as documents ([seed table](tables/seed-spread-by-variant.csv)) and reading TAB on its direct and quasi identifiers only ([TAB table](tables/tab-identifier-f1-by-variant.csv)) keep all six words. Qwen3-14B comes closest: with lost entities as misses its interval ends 0.0005 past −0.02.
 - **Implication**: The paper cannot name a newer model as matching Gemma3-12B on the five-dataset score.
   - [C1]: worse in every cut
   - [C2]: undecided; equivalent without CoNLL-2003
@@ -292,6 +293,7 @@ concluded:
   - [C6]: undecided
 - **History**:
   - 2026-12-11 first result, R1 tracked runs from c394059
+  - 2026-12-11 pass 2, read-beside checks on the same R1 runs: lost entities, seed resampling and TAB's identifiers change no word
 
 ### F2 — The paper's single score passes Qwen3-8B, which copy charging makes worse · key
 
@@ -306,27 +308,29 @@ concluded:
 - **History**:
   - 2026-12-11 first result, R1 tracked runs from c394059
 
-### F3 — On CoNLL-2003 the newer models fall behind Gemma3-12B under the multilingual detector · supporting F1
+### F3 — On CoNLL-2003 the change of detector reverses the comparison with Gemma3-12B · supporting F1
 
-- **Summary**: On CoNLL-2003 all six newer models trail Gemma3-12B under the multilingual GLiNER, by 0.03 to 0.06, where the paper's detector put five ahead.
-- **Result**: [protected exact F1 difference from Gemma3-12B per dataset, CoNLL-2003 columns](tables/protected-f1-difference-by-variant.csv)
+- **Summary**: On CoNLL-2003's three kept labels the paper's checkpoint puts four newer models slightly ahead of Gemma3-12B; the multilingual GLiNER puts all six behind.
+- **Result**: [CoNLL-2003 exact F1 and difference from Gemma3-12B under each detector and label set, plain and copy-charged](tables/conll2003-detector-difference-by-variant.csv)
 - **Reading**:
-  - **The same reused substitutes give the opposite ranking under the two detectors.** Under the paper's CoNLL-2003 checkpoint on all four labels, five models scored above Gemma3-12B. Under the multilingual GLiNER on three labels with copies charged, all six score below it, and no pair of intervals overlaps. This qualifies [new-models-substitution:F4], which found the newer models ahead of a reference that scored below the paper's set.
-  - **It qualifies [F1]: the five-dataset average rests partly on one dataset where two detectors disagree.** The copy charge cannot cause it, since no model has more than 3% of its CoNLL-2003 substitutes charged ([F4]). Gemma3-12B draws a fifth of its CoNLL-2003 substitutes from five strings ([F5]), so whether a detector finds those few strings moves its score. The dropped miscellaneous label, whose substitutes stay in the text, is the other candidate. No table separates the two yet.
-  - **A split showing the copy charge drives the gap would overturn this reading.** So would the paper's checkpoint reversing the order on the three kept labels alone.
+  - **The detector, not the copy charge, reverses the order.** Under the paper's checkpoint on all four labels, five models led Gemma3-12B. Dropping the miscellaneous label shrinks those leads by about 0.02, since Gemma3-12B gains most from it, 0.895 to 0.933 exact F1. Charging copies shrinks them by at most 0.011. The multilingual GLiNER then puts every model 0.03 to 0.06 below Gemma3-12B.
+  - **It qualifies [F1]: the five-dataset average rests partly on one dataset where two detectors disagree.** The multilingual GLiNER finds Gemma3-12B's substitutes at 0.884 F1 and the others' at 0.82 to 0.86; the paper's checkpoint finds all of them at 0.89 to 0.95. Gemma3-12B draws a fifth of its CoNLL-2003 substitutes from five strings ([F5]). This also qualifies [new-models-substitution:F4].
+  - **A third detector siding with the paper's checkpoint would overturn the multilingual order.** Two detectors alone cannot say which one ranks the substitutes right.
 - **History**:
   - 2026-12-11 first result, R1 tracked runs from c394059
+  - 2026-12-11 pass 2, read-beside checks on the same R1 runs: the split by detector and label set, from the earlier predictions under the paper's checkpoint; title and Reading rewritten
 
 ### F4 — Qwen3-8B leaves the most source entities in place, mostly on Synthetic PII · supporting F2
 
-- **Summary**: Qwen3-8B copies, nearly copies or contains its source in 10.4% of its Synthetic PII substitutes, against 0.8% for Gemma3-12B.
-- **Result**: [charged share per model and dataset, with 95% intervals](tables/leakage-by-variant.csv)
+- **Summary**: Qwen3-8B copies its source exactly in 8.2% of its Synthetic PII substitutes and leaves or nearly leaves 10.4% in place, against 0.8% for Gemma3-12B.
+- **Result**: [charged share and each leak class per model and dataset, with 95% intervals, and the source-text share](tables/leakage-by-variant.csv)
 - **Reading**:
   - **Qwen3-8B leaks four times as often on Synthetic PII as on the other datasets, and Qwen3-14B follows at about a third of its rate.** The other four newer models stay within one point of Gemma3-12B on every dataset. Among labels with at least 50 substitutes per seed ([per-label table](tables/leakage-by-label.csv)), MAPA's addresses leak most, a fifth of them for both Qwen3 models, mostly as substitutes that contain the source.
-  - **[Q1] is answered, and it explains Qwen3-8B's crossing in [F2].** Its charged entities are ones the single score counted as found. Both Qwen3 models also leave more source text in their rebuilt units than Gemma3-12B does.
+  - **[Q1] is answered, and it explains Qwen3-8B's crossing in [F2].** Its charged entities are ones the single score counted as found. On Synthetic PII 18.6% of Qwen3-8B's source text stays in its rebuilt units, against 10.0% for Gemma3-12B.
   - **A near-copy threshold well above 0.85 would shrink the near-copied part, mostly Qwen3-8B's TAB person names.** The exact copies would stand.
 - **History**:
   - 2026-12-11 first result, R1 tracked runs from c394059
+  - 2026-12-11 pass 2, read-beside checks on the same R1 runs: each leak class per dataset with its interval, and the source-text share per dataset
 
 ### F5 — Gemma3-12B falls back on a few substitutes more than most newer models · supporting F1
 
@@ -335,15 +339,38 @@ concluded:
 - **Reading**:
   - **The highest-scoring model reuses its substitutes most on CoNLL-2003, and OLMo 2 13B reuses least on every dataset.** Gemma3-12B also leads the top-five share on MAPA and Synthetic PII, with overlapping intervals there. It gives the fewest distinct substitutes per distinct source on CoNLL-2003 and SSJ500k. On TAB Gemma3-4B concentrates most, and on SSJ500k Qwen3-8B.
   - **[Q2] is answered on the top-five share, and it qualifies [F1].** Part of Gemma3-12B's lead may come from a few strings the detector finds reliably ([F3]), which F1 cannot see. Qwen3-14B and Mistral Small 24B reuse little and still score nearest it, so repetition is not a simple price of a high score. Distinct substitutes per source has no interval: resampling whole documents changes how many distinct names a draw holds, so its interval missed its own value.
-  - **Separating one source given several substitutes from several sources given one would change what the ratio says.** That matters most on MAPA, where the same names recur in about twenty languages.
+  - **The ratio mixes variety with inconsistency, which a split separates.** On MAPA 25% to 37% of distinct sources get more than one distinct substitute, as the same names recur in about twenty languages, so every ratio there exceeds 1. OLMo 2 13B gives a substitute to several sources least on all five datasets, so its high ratio is variety. A different text normalisation could move the ratios by a few hundredths.
 - **History**:
   - 2026-12-11 first result, R1 tracked runs from c394059
+  - 2026-12-11 pass 2, read-beside checks on the same R1 runs: the varied-source and shared-substitute shares per dataset
 
 ### F6 — The multilingual GLiNER passes the gate on all five datasets · minor
 
 - **Summary**: The multilingual GLiNER reaches at least 0.5 exact F1 on all five original test sets, from 0.64 on MAPA to 0.85 on SSJ500k.
 - **Result**: [exact F1 of the multilingual GLiNER on each original test set](tables/detector-gate-f1-by-dataset.csv)
 - **Reading**: Every dataset stays in the average ([D3]), though four MAPA languages, Lithuanian, Estonian, Hungarian and Maltese, fall below the gate on their own ([per-language table](tables/detector-gate-f1-by-language.csv)).
+- **History**:
+  - 2026-12-11 first result, R1 tracked runs from c394059
+
+### F7 — Every model's substitutes are easier to detect than the entities they replace, Gemma3-12B's most · supporting F1
+
+- **Summary**: On every dataset Gemma3-12B's substituted set scores 0.025 to 0.064 protected exact F1 above the original test set; the newer models gain less.
+- **Result**: [protected precision, recall and F1, plain F1, and protected F1 minus the original set's, per model and dataset](tables/precision-recall-by-variant.csv)
+- **Reading**:
+  - **The detector finds substitutes more easily than real entities.** In 32 of the 35 model and dataset cells the substituted set scores above the original. Gemma3-12B gains most on CoNLL-2003, MAPA and SSJ500k.
+  - **It qualifies [F1]: protected F1 also rewards substitutes that look like typical entities.** Part of Gemma3-12B's lead may come from substitutes that are easy to find rather than close to their sources, and its repetition points the same way ([F5]). No clause reads this gap, so it moves no word.
+  - **A second detector showing no such gain would overturn it.** The gap is measured with the multilingual GLiNER only.
+- **History**:
+  - 2026-12-11 first result, R1 tracked runs from c394059
+
+### F8 — OLMo 2 13B's loss on TAB comes from dates · supporting F1
+
+- **Summary**: On TAB, OLMo 2 13B's date substitutes reach 0.47 protected exact F1 against 0.85 for Gemma3-12B; its other labels stay within 0.07.
+- **Result**: [protected exact F1 per TAB label, and on direct and quasi identifiers only](tables/tab-identifier-f1-by-variant.csv)
+- **Reading**:
+  - **One label carries most of OLMo 2 13B's TAB loss.** Its precision and recall on TAB fall to 0.60 and 0.64, against 0.76 and 0.83 for Gemma3-12B. Gemma3-4B also loses on dates, 0.76, and on organizations, 0.65.
+  - **It qualifies [F1]: OLMo 2 13B's large gap is a failure on one label, not a broad one.** Its substitutes are also the closest to their sources in length, 1.02 times as long against 1.30 for Gemma3-12B. Why its dates are hard to find was not inspected.
+  - **Dates that are valid but unusually written would make this a detector weakness instead.** An inspection of its date substitutes would tell.
 - **History**:
   - 2026-12-11 first result, R1 tracked runs from c394059
 

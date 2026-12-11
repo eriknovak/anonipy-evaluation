@@ -121,3 +121,14 @@ def test_averaged_bootstrap_widens_when_sentences_of_one_document_share_their_ou
     _, document_low, document_high = averaged_bootstrap([shared], [SEEDS_TIGHT], [documents], n=500, seed=1)
 
     assert document_high - document_low > sentence_high - sentence_low
+
+
+def test_averaged_bootstrap_widens_when_seeds_are_resampled_and_scatter():
+    _, sentence_low, sentence_high = averaged_bootstrap(
+        [SEEDS_SCATTERED], [SEEDS_TIGHT], [own_clusters(SEEDS_SCATTERED)], n=500, seed=1
+    )
+    _, seed_low, seed_high = averaged_bootstrap(
+        [SEEDS_SCATTERED], [SEEDS_TIGHT], [own_clusters(SEEDS_SCATTERED)], n=500, seed=1, resample_seeds=True
+    )
+
+    assert seed_high - seed_low > sentence_high - sentence_low

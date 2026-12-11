@@ -430,6 +430,7 @@ def averaged_bootstrap(
     n: int = 1000,
     seed: int = 0,
     level: float = 0.95,
+    resample_seeds: bool = False,
 ) -> Tuple[float, float, float]:
     """The dataset-averaged, seed-averaged F1 difference of two models with its paired cluster interval.
 
@@ -447,6 +448,8 @@ def averaged_bootstrap(
         n: The number of resamples.
         seed: The resampling seed.
         level: The interval's confidence level.
+        resample_seeds: Also draw each model's seeds with replacement in every resample,
+            independently, as `two_level_bootstrap` does, so the interval carries the seed spread.
 
     Returns:
         The averaged difference on all units, and the interval's low and high ends.
@@ -475,9 +478,13 @@ def averaged_bootstrap(
             count = codes.max() + 1
             # times each unit is drawn, through its cluster, shape (size, units)
             weights = rng.multinomial(count, np.full(count, 1 / count), size=size)[:, codes]
-            f1_a = _f1_from_counts(np.einsum("bu,kuc->bkc", weights, counts_a)[:, :, None, :]).mean(axis=1)
-            f1_b = _f1_from_counts(np.einsum("bu,kuc->bkc", weights, counts_b)[:, :, None, :]).mean(axis=1)
-            averaged += (f1_a - f1_b) / len(datasets)
+            f1_by_model = []
+            for counts in (counts_a, counts_b):
+                f1 = _f1_from_counts(np.einsum("bu,kuc->bkc", weights, counts)[:, :, None, :])
+                if resample_seeds:
+                    f1 = np.take_along_axis(f1, rng.integers(len(counts), size=(size, len(counts))), axis=1)
+                f1_by_model.append(f1.mean(axis=1))
+            averaged += (f1_by_model[0] - f1_by_model[1]) / len(datasets)
         differences.append(averaged)
 
     # percentile interval at the given level

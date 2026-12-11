@@ -68,6 +68,8 @@ term; never remove one a record still uses.
 - **Protected exact F1**: exact F1 in which a gold entity whose substitute is copied, near-copied or contained counts as a miss, even when GLiNER finds it; it charges a model for leaving entities in place.
 - **Multilingual GLiNER**: the public GLiNER urchade/gliner_multi-v2.1, used without fine-tuning to score every dataset with one detector.
 - **Distinct substitutes per source entity**: the number of distinct substitutes a model gave, divided by the number of distinct source texts, per dataset; below 1 means it gave the same substitute to different sources.
+- **Varied source share**: of the distinct source texts, the share a model gave more than one distinct substitute; high means it renames the same entity differently.
+- **Shared substitute share**: of the distinct substitutes, the share a model gave to more than one distinct source; high means it reuses one name for different entities.
 - **Top-five substitute share**: the part of all substitutes taken by the five most frequent ones; a high share means a model falls back on a few fillers.
 - **Source-text share**: the part of source entities of four characters or more whose text, ignoring case and whitespace, still occurs in their rebuilt unit, whether left by the model or by a failed search.
 - **One-change reading**: the earlier experiment's comparison on Synthetic PII with its fine-tuned detector, changing only the copy charge, so a changed word is due to the charge alone.

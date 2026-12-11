@@ -4,8 +4,9 @@ Regenerates the tables and figures the record cites: the size, fields and
 statistics of the five original test sets, the detector gate, each model's
 comparison with the reference on protected exact F1 averaged over seeds and
 datasets (C1-C6), the single score's words beside it (H1), the leakage and
-repetition of the substitutes (Q1, Q2), the clause readings and the audit
-counts. Reads the tracked generations and predictions from the data folder,
+repetition of the substitutes (Q1, Q2), the read-beside checks (lost
+entities, CoNLL-2003 under both detectors, precision and recall, TAB's
+identifiers, the seed spread), the clause readings and the audit counts. Reads the tracked generations and predictions from the data folder,
 and counts the tracked runs in MLflow.
 
 Args:
@@ -21,7 +22,7 @@ import json
 import os
 import re
 import sys
-from collections import Counter
+from collections import Counter, defaultdict
 from functools import lru_cache
 from pathlib import Path
 from typing import Dict, List, Optional, Sequence
@@ -41,7 +42,11 @@ from analysis_helpers import REPO_DIR, entity_chars  # noqa: E402
 from create_assets import FULL_WIDTH, HALF_TALL, Claim, save_figure  # noqa: E402
 from substitute_metrics import (  # noqa: E402
     CLEAN,
+    CONTAINED,
+    COPIED,
+    NEAR_COPIED,
     TOP_COUNT,
+    _compact,
     aggregate_rows,
     protected_counts,
     source_text_share,
@@ -50,7 +55,8 @@ from substitute_metrics import (  # noqa: E402
 from table_rules import save_table  # noqa: E402
 
 from src.utils.evaluate import load_sentences, score_sentences  # noqa: E402
-from src.utils.ner_evaluation import averaged_bootstrap, count_ner_matches, paired_bootstrap  # noqa: E402
+from src.utils.helpers import get_true_entities  # noqa: E402
+from src.utils.ner_evaluation import averaged_bootstrap, count_lost_entities, count_ner_matches, paired_bootstrap  # noqa: E402
 
 
 # ======================================
@@ -104,6 +110,10 @@ MIN_LABEL_SUBSTITUTES = 50
 PASSING = ("better", "equivalent")
 # the scoring every reading uses: a unit with no gold and no prediction counts nothing
 SCORING = "fixed-scoring"
+# the leak classes Q1 reports apart, by the name of their share
+LEAK_CLASSES = {"copied": COPIED, "near_copied": NEAR_COPIED, "contained": CONTAINED}
+# the TAB identifier type of an entity that needs no masking
+NO_MASK = "NO_MASK"
 
 
 # ======================================
@@ -405,10 +415,15 @@ def dataset_clusters(tier: str, dataset: str) -> tuple:
     return tuple(unit_clusters(dataset, rebuilt_test_set(tier, dataset, REFERENCE, seeds()[0])))
 
 
+def f1_by_seed(counts: np.ndarray) -> np.ndarray:
+    """Exact F1 of each seed from (seeds, units, 3) counts summed over units."""
+    tp, fp, fn = counts.sum(axis=1).T
+    return 2 * tp / (2 * tp + fp + fn)
+
+
 def seed_averaged_f1(counts: np.ndarray) -> float:
     """Exact F1 from (seeds, units, 3) counts, each seed's counts summed over units, averaged over seeds."""
-    tp, fp, fn = counts.sum(axis=1).T
-    return float(np.mean(2 * tp / (2 * tp + fp + fn)))
+    return float(np.mean(f1_by_seed(counts)))
 
 
 @lru_cache(maxsize=None)
@@ -568,16 +583,31 @@ def diagnostic_intervals(statistic, n_clusters: int) -> list:
     return [(float(low), float(high)) for low, high in zip(lows, highs)]
 
 
-def charged_share_interval(seed_rows: list, n_clusters: int) -> tuple:
-    """The interval of the seed-averaged charged share; `seed_rows` holds (rows, cluster of each row) per seed."""
-    sums = [
-        (np.bincount(units, [row["class"] != CLEAN for row in rows], n_clusters), np.bincount(units, minlength=n_clusters))
-        for rows, units in seed_rows
-    ]
-    def share(weights: np.ndarray) -> np.ndarray:
-        return np.mean([(weights @ charged) / (weights @ total) for charged, total in sums], axis=0)[:, None]
+def leak_share_intervals(seed_rows: list, n_clusters: int) -> Dict[str, tuple]:
+    """The intervals of the seed-averaged charged share and of each leak class's share, on one draw (M7).
 
-    return diagnostic_intervals(share, n_clusters)[0]
+    `seed_rows` holds (rows, cluster of each row) per seed.
+    """
+    sums = []
+    for rows, units in seed_rows:
+        flags = [[row["class"] != CLEAN for row in rows]] + [[row["class"] == c for row in rows] for c in LEAK_CLASSES.values()]
+        counted = np.stack([np.bincount(units, flag, n_clusters) for flag in flags], axis=1)
+        sums.append((counted, np.bincount(units, minlength=n_clusters)))
+
+    def shares(weights: np.ndarray) -> np.ndarray:
+        return np.mean([(weights @ counted) / (weights @ total)[:, None] for counted, total in sums], axis=0)
+
+    return dict(zip(["charged", *LEAK_CLASSES], diagnostic_intervals(shares, n_clusters)))
+
+
+def consistency_shares(rows: list) -> Dict[str, float]:
+    """The share of distinct sources given several distinct substitutes, and of distinct substitutes given to several sources (Q2)."""
+    by_source, by_substitute = defaultdict(set), defaultdict(set)
+    for row in rows:
+        by_source[row["source"]].add(row["substitute"])
+        by_substitute[row["substitute"]].add(row["source"])
+    return {"varied_source_share": float(np.mean([len(s) > 1 for s in by_source.values()])),
+            "shared_substitute_share": float(np.mean([len(s) > 1 for s in by_substitute.values()]))}
 
 
 def top_five_interval(seed_rows: list, n_clusters: int) -> tuple:
@@ -617,6 +647,7 @@ def substitute_cell(tier: str, dataset: str, variant: str) -> dict:
 
     # the dataset's statistics, then each label's leakage
     mean = {key: float(np.mean([stats[key] for stats in seed_stats])) for key in seed_stats[0]}
+    consistency = [consistency_shares(rows) for rows, _ in seed_rows]
     labels = {}
     for label in sorted({row["label"] for rows, _ in seed_rows for row in rows}):
         kept = [([r for r in rows if r["label"] == label], units[[r["label"] == label for r in rows]]) for rows, units in seed_rows]
@@ -625,31 +656,32 @@ def substitute_cell(tier: str, dataset: str, variant: str) -> dict:
         label_stats = [aggregate_rows(rows) for rows, _ in kept]
         labels[label] = {
             **{key: float(np.mean([stats[key] for stats in label_stats])) for key in ("n", "copied", "near_copied", "contained", "charged")},
-            "charged_interval": charged_share_interval(kept, n_clusters),
+            "charged_interval": leak_share_intervals(kept, n_clusters)["charged"],
         }
     return {
         **mean,
         "totals": {key: int(sum(stats[key] for stats in seed_stats)) for key in ("empty", "schema_broken", "cut_off")},
         "source_text_share": float(np.mean(shares)),
-        "charged_interval": charged_share_interval(seed_rows, n_clusters),
+        **{key: float(np.mean([c[key] for c in consistency])) for key in consistency[0]},
+        "leak_intervals": leak_share_intervals(seed_rows, n_clusters),
         "top_five_share_interval": top_five_interval(seed_rows, n_clusters),
         "labels": labels,
     }
 
 
 def leakage_rows(cells: Dict[tuple, dict]) -> list:
-    """Q1: each model's charged share per dataset with its interval, and its leak classes averaged over datasets."""
+    """Q1: each model's charged share averaged over datasets, then per dataset its charged share and leak
+    classes with intervals and its source-text share, and its reply totals."""
     rows = []
     for variant in declared_variants():
-        row = {"variant": variant}
+        row = {"variant": variant, "charged_share": float(np.mean([cells[(variant, d)]["charged"] for d in DATASETS]))}
         for d in DATASETS:
             cell = cells[(variant, d)]
-            row.update({f"{column_key(d)}_charged_share": cell["charged"],
-                        f"{column_key(d)}_charged_share_low": cell["charged_interval"][0],
-                        f"{column_key(d)}_charged_share_high": cell["charged_interval"][1]})
-        for key in ("charged", "copied", "near_copied", "contained", "source_text_share"):
-            name = key if key == "source_text_share" else f"{key}_share"
-            row[name] = float(np.mean([cells[(variant, d)][key] for d in DATASETS]))
+            for key in ("charged", *LEAK_CLASSES):
+                low, high = cell["leak_intervals"][key]
+                row.update({f"{column_key(d)}_{key}_share": cell[key],
+                            f"{column_key(d)}_{key}_share_low": low, f"{column_key(d)}_{key}_share_high": high})
+            row[f"{column_key(d)}_source_text_share"] = cell["source_text_share"]
         for key in ("cut_off", "schema_broken", "empty"):
             row[f"{key}_substitutes"] = sum(cells[(variant, d)]["totals"][key] for d in DATASETS)
         rows.append(row)
@@ -679,9 +711,234 @@ def repetition_rows(cells: Dict[tuple, dict]) -> list:
             row.update({f"{column_key(d)}_top_five_share": cell["top_five_share"],
                         f"{column_key(d)}_top_five_share_low": cell["top_five_share_interval"][0],
                         f"{column_key(d)}_top_five_share_high": cell["top_five_share_interval"][1],
-                        f"{column_key(d)}_distinct_per_source": cell["distinct_per_source"]})
+                        f"{column_key(d)}_distinct_per_source": cell["distinct_per_source"],
+                        f"{column_key(d)}_varied_source_share": cell["varied_source_share"],
+                        f"{column_key(d)}_shared_substitute_share": cell["shared_substitute_share"]})
         rows.append(row)
     return rows
+
+
+# ======================================
+# Read-beside checks
+# ======================================
+
+
+@lru_cache(maxsize=None)
+def original_gold(tier: str, dataset: str) -> list:
+    """Each original unit's gold entities, from the detector's predictions on the original test set."""
+    return [sentence["gold"] for sentence in load_sentences(predictions_path(tier, dataset, "original"))]
+
+
+@lru_cache(maxsize=None)
+def lost_entities(tier: str, dataset: str, variant: str) -> np.ndarray:
+    """Per seed and unit, the source entities missing from a model's rebuilt gold, shape (seeds, units) (M3)."""
+    source = original_gold(tier, dataset)
+    return np.stack([
+        count_lost_entities(source, [s["gold"] for s in load_sentences(predictions_path(tier, dataset, f"{variant}-seed{seed}"))])
+        for seed in seeds()
+    ])
+
+
+@lru_cache(maxsize=None)
+def lost_as_misses_counts(tier: str, dataset: str, variant: str) -> np.ndarray:
+    """Protected exact counts with each lost entity added as a miss."""
+    counts = broad_counts(tier, dataset, variant).copy()
+    counts[:, :, 2] += lost_entities(tier, dataset, variant)
+    return counts
+
+
+def lost_share(tier: str, dataset: str, variant: str) -> float:
+    """The share of distinct source entities lost from the rebuilt gold, averaged over seeds."""
+    sources = sum(len({(e["text"], e["label"]) for e in gold}) for gold in original_gold(tier, dataset))
+    return float(lost_entities(tier, dataset, variant).sum(axis=1).mean() / sources)
+
+
+def lost_entity_rows(tier: str, comparisons: Dict[str, dict]) -> list:
+    """C1-C6 with lost entities counted as misses, beside each model's lost share per dataset."""
+    columns = ["variant", "clause", "difference", "difference_low", "difference_high", "outcome", "protected_outcome"]
+    columns += [f"{column_key(d)}_lost_share" for d in DATASETS]
+    rows = []
+    for variant in declared_variants():
+        row = {"variant": variant, **{f"{column_key(d)}_lost_share": lost_share(tier, d, variant) for d in DATASETS}}
+        if variant in CLAUSES:
+            c = broad_comparison(tier, DATASETS, variant, lost_as_misses_counts)
+            row.update({"clause": CLAUSES[variant], "difference": c["difference"], "difference_low": c["ci_low"],
+                        "difference_high": c["ci_high"], "outcome": c["outcome"],
+                        "protected_outcome": comparisons[variant]["outcome"]})
+        rows.append(row)
+    return [{column: row.get(column) for column in columns} for row in rows]
+
+
+def kept_label_record(record: dict, labels: List[str]) -> dict:
+    """A prediction record cut to the given labels: its prompted labels, its gold and its predictions."""
+    return {**record,
+            "labels": [label for label in record["labels"] if label in labels],
+            "gold": [e for e in record["gold"] if e["label"] in labels],
+            "pred": [e for e in record["pred"] if e["label"] in labels]}
+
+
+@lru_cache(maxsize=None)
+def paper_conll_counts(variant: str, kept_only: bool, protected: bool) -> np.ndarray:
+    """Per seed and unit, exact counts on CoNLL-2003 under the paper's checkpoint, from the earlier predictions."""
+    template = generation_config(earlier=True)["paths"]["predictions"]
+    counts = []
+    for seed in seeds():
+        path = REPO_DIR / template.format(tier="tracked", dataset="conll2003", label_filter="none", variant=variant, seed=seed)
+        sentences = load_sentences(path)
+        if kept_only:
+            sentences = [kept_label_record(s, kept_labels("conll2003")) for s in sentences]
+        if protected:
+            substitutes = load_sentences(generation_path("substitutes", "tracked", "conll2003", variant, seed))
+            rebuilt = rebuilt_test_set("tracked", "conll2003", variant, seed)
+            counts.append(protected_counts(rebuilt, sentences, substitutes, SCORING)[:, :3])
+        else:
+            counts.append(count_ner_matches([s["gold"] for s in sentences], [s["pred"] for s in sentences], "exact", SCORING))
+    return np.stack(counts)
+
+
+def dataset_difference(counts_a: np.ndarray, counts_b: np.ndarray, dataset: str) -> tuple:
+    """A seed-averaged F1 difference on one tracked dataset, with its 98.3% cluster interval."""
+    return averaged_bootstrap([counts_a], [counts_b], [list(dataset_clusters("tracked", dataset))],
+                              n=RESAMPLES, seed=RESAMPLING_SEED, level=DECISIVE_LEVEL)
+
+
+def conll_detector_rows() -> list:
+    """Each model's CoNLL-2003 F1 and difference from the reference under each detector and label set."""
+    settings = {
+        "paper_all_labels_plain": lambda v: paper_conll_counts(v, False, False),
+        "paper_kept_labels_plain": lambda v: paper_conll_counts(v, True, False),
+        "paper_kept_labels_protected": lambda v: paper_conll_counts(v, True, True),
+        "multilingual_kept_labels_plain": lambda v: plain_counts("tracked", "conll2003", v),
+        "multilingual_kept_labels_protected": lambda v: broad_counts("tracked", "conll2003", v),
+    }
+    columns = ["variant"] + [f"{name}{end}" for name in settings for end in ("_f1", "_difference", "_difference_low", "_difference_high")]
+    rows = []
+    for variant in [*CLAUSES, REFERENCE]:
+        row = {"variant": variant}
+        for name, counts in settings.items():
+            row[f"{name}_f1"] = seed_averaged_f1(counts(variant))
+            if variant != REFERENCE:
+                values = dataset_difference(counts(variant), counts(REFERENCE), "conll2003")
+                row.update(dict(zip([f"{name}_difference{end}" for end in ("", "_low", "_high")], values)))
+        rows.append(row)
+    return [{column: row.get(column) for column in columns} for row in rows]
+
+
+def precision_recall_rows(tier: str, cells: Dict[tuple, dict]) -> list:
+    """Each model's protected precision, recall and F1, plain F1, F1 minus the original set's and length ratio, per dataset."""
+    originals = {d: score_sentences(load_sentences(predictions_path(tier, d, "original")), SCORING)["exact"]["f1"] for d in DATASETS}
+    rows = []
+    for variant in declared_variants():
+        row = {"variant": variant}
+        for d in DATASETS:
+            counts = broad_counts(tier, d, variant)
+            tp, fp, fn = counts.sum(axis=1).T
+            key = column_key(d)
+            row.update({
+                f"{key}_protected_precision": float(np.mean(tp / (tp + fp))),
+                f"{key}_protected_recall": float(np.mean(tp / (tp + fn))),
+                f"{key}_protected_f1": seed_averaged_f1(counts),
+                f"{key}_plain_f1": seed_averaged_f1(plain_counts(tier, d, variant)),
+                f"{key}_protected_minus_original_f1": seed_averaged_f1(counts) - originals[d],
+                f"{key}_length_ratio": cells[(variant, d)]["mean_length_ratio"],
+            })
+        rows.append(row)
+    return rows
+
+
+def identifier_units(original: list, rebuilt: list, predictions: list, substitutes: list) -> tuple:
+    """TAB units cut to the entities whose source is a direct or quasi identifier.
+
+    A rebuilt entity's source is found through the substitute records that produced its text,
+    and a prediction of a dropped entity counts for nothing.
+    """
+    # the identifier types behind each rebuilt text of each unit
+    types = defaultdict(lambda: defaultdict(set))
+    for record in substitutes:
+        source_types = original[record["sentence_index"]]["identifier_types"]
+        types[record["sentence_index"]][_compact(record["generated_text"])].add(source_types[record["entity_index"]])
+
+    # keep the spans with an identifier source, and drop the predictions of the rest
+    units, records = [], []
+    for index, (example, prediction) in enumerate(zip(rebuilt, predictions)):
+        kept, dropped = [], set()
+        for span in example["ner"]:
+            entity = get_true_entities([span], example["tokenized_text"])[0]
+            if types[index][_compact(entity["text"])] - {NO_MASK}:
+                kept.append(span)
+            else:
+                dropped.add((entity["text"], entity["label"]))
+        dropped -= {(e["text"], e["label"]) for e in get_true_entities(kept, example["tokenized_text"])}
+        units.append({**example, "ner": kept})
+        records.append({**prediction, "pred": [e for e in prediction["pred"] if (e["text"], e["label"]) not in dropped]})
+    return units, records
+
+
+@lru_cache(maxsize=None)
+def tab_counts(variant: str, label: Optional[str] = None, identifiers_only: bool = False) -> np.ndarray:
+    """Per seed and unit, protected exact counts on TAB, cut to one label or to direct and quasi identifiers."""
+    original = kept_entities(original_test_set("tab"), "tab")
+    counts = []
+    for seed in seeds():
+        rebuilt = rebuilt_test_set("tracked", "tab", variant, seed)
+        predictions = load_sentences(predictions_path("tracked", "tab", f"{variant}-seed{seed}"))
+        substitutes = load_sentences(generation_path("substitutes", "tracked", "tab", variant, seed))
+        if label:
+            predictions = [kept_label_record(p, [label]) for p in predictions]
+        if identifiers_only:
+            rebuilt, predictions = identifier_units(original, rebuilt, predictions, substitutes)
+        counts.append(protected_counts(rebuilt, predictions, substitutes, SCORING)[:, :3])
+    return np.stack(counts)
+
+
+def tab_rows(comparisons: Dict[str, dict]) -> list:
+    """TAB: each model's protected F1 per label and on direct and quasi identifiers, and C1-C6 with TAB so cut."""
+    def with_identifiers(tier: str, dataset: str, variant: str) -> np.ndarray:
+        return tab_counts(variant, identifiers_only=True) if dataset == "tab" else broad_counts(tier, dataset, variant)
+
+    labels = kept_labels("tab")
+    ends = ("", "_low", "_high")
+    columns = ["variant", "clause"] + [f"{label}_protected_f1" for label in labels] + ["identifiers_protected_f1"]
+    columns += [f"identifiers_difference{end}" for end in ends] + [f"averaged_difference{end}" for end in ends]
+    columns += ["outcome", "protected_outcome"]
+    rows = []
+    for variant in declared_variants():
+        row = {"variant": variant, "identifiers_protected_f1": seed_averaged_f1(tab_counts(variant, identifiers_only=True)),
+               **{f"{label}_protected_f1": seed_averaged_f1(tab_counts(variant, label)) for label in labels}}
+        if variant in CLAUSES:
+            tab_only = dataset_difference(tab_counts(variant, identifiers_only=True), tab_counts(REFERENCE, identifiers_only=True), "tab")
+            averaged = averaged_difference("tracked", DATASETS, variant, with_identifiers)
+            highs = [tab_only[2] if d == "tab" else comparisons[variant][f"{d}_ci_high"] for d in DATASETS]
+            row.update({"clause": CLAUSES[variant], "outcome": comparison_outcome(averaged[1], averaged[2], highs),
+                        "protected_outcome": comparisons[variant]["outcome"],
+                        **dict(zip([f"identifiers_difference{end}" for end in ends], tab_only)),
+                        **dict(zip([f"averaged_difference{end}" for end in ends], averaged))})
+        rows.append(row)
+    return [{column: row.get(column) for column in columns} for row in rows]
+
+
+def seed_spread_rows(tier: str, comparisons: Dict[str, dict]) -> list:
+    """Each model's seed spread of protected F1 per dataset and averaged, and C1-C6 with seeds resampled too."""
+    columns = ["variant", "clause"] + [f"{column_key(d)}_seed_sd" for d in DATASETS] + ["averaged_seed_sd"]
+    columns += [f"two_level_difference{end}" for end in ("", "_low", "_high")] + ["outcome", "protected_outcome"]
+    rows = []
+    for variant in declared_variants():
+        per_seed = {d: f1_by_seed(broad_counts(tier, d, variant)) for d in DATASETS}
+        row = {"variant": variant, **{f"{column_key(d)}_seed_sd": float(np.std(per_seed[d], ddof=1)) for d in DATASETS},
+               "averaged_seed_sd": float(np.std(np.mean(list(per_seed.values()), axis=0), ddof=1))}
+        if variant in CLAUSES:
+            difference, low, high = averaged_bootstrap(
+                [broad_counts(tier, d, variant) for d in DATASETS],
+                [broad_counts(tier, d, REFERENCE) for d in DATASETS],
+                [list(dataset_clusters(tier, d)) for d in DATASETS],
+                n=RESAMPLES, seed=RESAMPLING_SEED, level=DECISIVE_LEVEL, resample_seeds=True,
+            )
+            highs = [comparisons[variant][f"{d}_ci_high"] for d in DATASETS]
+            row.update({"clause": CLAUSES[variant], "two_level_difference": difference, "two_level_difference_low": low,
+                        "two_level_difference_high": high, "outcome": comparison_outcome(low, high, highs),
+                        "protected_outcome": comparisons[variant]["outcome"]})
+        rows.append(row)
+    return [{column: row.get(column) for column in columns} for row in rows]
 
 
 # ======================================
@@ -861,6 +1118,13 @@ def main():
     save_table(leakage_rows(cells), TABLES_DIR / "leakage-by-variant.csv")
     save_table(leakage_label_rows(cells), TABLES_DIR / "leakage-by-label.csv")
     save_table(repetition_rows(cells), TABLES_DIR / "repetition-by-variant.csv")
+
+    # the read-beside checks: lost entities, CoNLL-2003's detectors, per-dataset scores, TAB and seeds
+    save_table(lost_entity_rows("tracked", comparisons), TABLES_DIR / "lost-entity-difference-by-variant.csv")
+    save_table(conll_detector_rows(), TABLES_DIR / "conll2003-detector-difference-by-variant.csv")
+    save_table(precision_recall_rows("tracked", cells), TABLES_DIR / "precision-recall-by-variant.csv")
+    save_table(tab_rows(comparisons), TABLES_DIR / "tab-identifier-f1-by-variant.csv")
+    save_table(seed_spread_rows("tracked", comparisons), TABLES_DIR / "seed-spread-by-variant.csv")
 
     # the clause readings, the audit counts and the figure C1-C6 rest on
     crossing = sum(row["crosses_pass_line"] == "yes" for row in single)
