@@ -1,0 +1,7 @@
+check,count,expected,note
+rows shared between splits,,0,no training or tuning split: the multilingual GLiNER is used zero-shot
+fewest rows per cell,318,,"SSJ500k sentences, one model on one dataset"
+fewest seeds per configuration,3,3,prediction runs per model and dataset
+tracked generation runs,63,63,"one per model, new dataset and seed; the two old datasets reuse the earlier experiment's"
+tracked prediction runs,105,105,"one per model, dataset and seed"
+scratch runs,0,,no clause reads a scratch file

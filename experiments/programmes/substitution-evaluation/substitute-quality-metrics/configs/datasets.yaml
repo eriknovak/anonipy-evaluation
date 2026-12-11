@@ -1,0 +1,67 @@
+# The five test sets: where each one is read from, and the label words each keeps.
+# The label words are frozen before the detector gate is read and never change
+# after it (D6).
+#
+# data_dir: the experiment's data folder, relative to the repository root
+# datasets: one entry per dataset
+#   source: copied (the paper's test set as the earlier experiment copied it),
+#     mapa, tab or ssj500k (converted by prepare_test_sets.py from raw/)
+#   path: the copied test set, for a copied source
+#   raw: the raw file of each split, relative to raw/, for a converted source
+#   labels: each kept source label and the English word it maps to; a label
+#     not listed is dropped. For a copied source, the gold labels kept at
+#     prediction ("all" keeps every label)
+#   languages: MAPA's language codes and the language name the test set
+#     records, which picks the spaCy tokenizer; TAB is English and SSJ500k
+#     Slovene throughout
+# tab: max_words, the most GLiNER words in one chunk of a TAB document; the
+#   multilingual GLiNER reads at most 384, and the labels share that room
+
+data_dir: data/experiments/substitute-quality-metrics
+
+datasets:
+  synthetic-pii:
+    source: copied
+    path: data/experiments/fixed-scoring-significance/raw/synthetic-pii-test-sets/original.json
+    labels: all
+  conll2003:
+    source: copied
+    path: data/experiments/fixed-scoring-significance/raw/conll2003-test-sets/original.json
+    labels: [person, organization, location]
+  mapa:
+    source: mapa
+    raw: {test: mapa/test.parquet, validation: mapa/validation.parquet}
+    labels: {PERSON: person, ORGANISATION: organization, ADDRESS: address, DATE: date}
+    languages:
+      bg: Bulgarian
+      cs: Czech
+      da: Danish
+      de: German
+      el: Greek
+      en: English
+      es: Spanish
+      et: Estonian
+      fi: Finnish
+      fr: French
+      ga: Irish
+      hu: Hungarian
+      it: Italian
+      lt: Lithuanian
+      lv: Latvian
+      mt: Maltese
+      nl: Dutch
+      pt: Portuguese
+      ro: Romanian
+      sk: Slovak
+      sv: Swedish
+  tab:
+    source: tab
+    raw: {test: text-anonymization-benchmark/test.parquet, validation: text-anonymization-benchmark/validation.parquet}
+    labels: {PERSON: person, ORG: organization, LOC: location, DATETIME: date, CODE: code}
+  ssj500k:
+    source: ssj500k
+    raw: {test: ssj500k/data_ner.zip, validation: ssj500k/data_ner.zip}
+    labels: {per: person, org: organization, loc: location}
+
+tab:
+  max_words: 200

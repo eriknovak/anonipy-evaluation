@@ -1,0 +1,35 @@
+variants:
+  gemma3-12b-vllm:
+    round: R1
+    parent: new-models-substitution#gemma3-12b-vllm
+    what: Gemma3-12B's substitutes at three seeds, reused on the two old datasets and generated on the three new ones, scored with copies charged
+  qwen3-8b:
+    round: R1
+    parent: gemma3-12b-vllm
+    what: Qwen3-8B with thinking off generates the substitutes in place of Gemma3-12B
+    changes: {model: Qwen/Qwen3-8B}
+  qwen3-14b:
+    round: R1
+    parent: gemma3-12b-vllm
+    what: Qwen3-14B with thinking off generates the substitutes in place of Gemma3-12B
+    changes: {model: Qwen/Qwen3-14B}
+  gemma3n-e4b:
+    round: R1
+    parent: gemma3-12b-vllm
+    what: Gemma 3n E4B generates the substitutes in place of Gemma3-12B
+    changes: {model: google/gemma-3n-E4B-it}
+  mistral-small-24b:
+    round: R1
+    parent: gemma3-12b-vllm
+    what: Mistral Small 3.2 24B generates the substitutes in place of Gemma3-12B
+    changes: {model: mistralai/Mistral-Small-3.2-24B-Instruct-2506}
+  olmo2-13b:
+    round: R1
+    parent: gemma3-12b-vllm
+    what: OLMo 2 13B generates the substitutes in place of Gemma3-12B
+    changes: {model: allenai/OLMo-2-1124-13B-Instruct}
+  gemma3-4b-vllm:
+    round: R1
+    parent: gemma3-12b-vllm
+    what: Gemma3-4B, the paper's cheaper Gemma3 model, generates the substitutes in place of Gemma3-12B
+    changes: {model: google/gemma-3-4b-it}

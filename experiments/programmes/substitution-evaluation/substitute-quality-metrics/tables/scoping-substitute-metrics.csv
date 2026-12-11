@@ -1,0 +1,49 @@
+dataset,earlier_model,seed,entities,copy_share,near_copy_share,contains_share,distinct_gen_over_distinct_orig,top5_substitute_share,top_substitutes,in_sentence_collisions,repeated_in_sentence,repeated_consistent,mean_length_ratio
+conll2003,gemma3-12b-vllm,seed0,5648,0.0,0.0002,0.0009,0.601,0.2068,bhutan (397); eleanor vance (274); marcus bellweather (264),142,58,34,1.716
+conll2003,gemma3-12b-vllm,seed1,5648,0.0,0.0,0.0007,0.6089,0.2073,bhutan (413); eleanor vance (269); marcus bellweather (257),148,58,31,1.709
+conll2003,gemma3-12b-vllm,seed2,5648,0.0,0.0,0.0004,0.6156,0.207,bhutan (407); eleanor vance (276); marcus bellweather (247),136,58,34,1.72
+conll2003,gemma3-4b-vllm,seed0,5648,0.0005,0.0025,0.0044,0.6944,0.0986,david miller (174); iceland (114); seattle (107),86,58,47,1.31
+conll2003,gemma3-4b-vllm,seed1,5648,0.0005,0.0023,0.0042,0.6995,0.0947,david miller (161); iceland (116); seattle (101),74,58,37,1.311
+conll2003,gemma3-4b-vllm,seed2,5648,0.0005,0.0023,0.0042,0.6987,0.099,david miller (167); iceland (114); seattle (104),74,58,37,1.308
+conll2003,gemma3n-e4b,seed0,5648,0.0,0.0,0.0035,0.6853,0.1193,eleanor vance (177); kyoto (158); the republic of eldoria (139),104,58,33,1.702
+conll2003,gemma3n-e4b,seed1,5648,0.0,0.0004,0.0032,0.6841,0.1151,eleanor vance (181); kyoto (152); the republic of eldoria (128),105,58,30,1.662
+conll2003,gemma3n-e4b,seed2,5648,0.0,0.0002,0.0032,0.6833,0.1165,eleanor vance (169); kyoto (152); the republic of eldoria (150),91,58,35,1.697
+conll2003,mistral-small-24b,seed0,5648,0.0012,0.0035,0.0073,0.8854,0.1238,alex johnson (196); brazil (152); japan (128),72,58,27,1.506
+conll2003,mistral-small-24b,seed1,5648,0.0012,0.0039,0.0074,0.8708,0.1257,alex johnson (200); brazil (152); john smith (136),77,58,29,1.508
+conll2003,mistral-small-24b,seed2,5648,0.0014,0.0042,0.0078,0.8822,0.1312,alex johnson (206); brazil (151); john smith (139),76,58,22,1.49
+conll2003,olmo2-13b,seed0,5648,0.0027,0.0037,0.0046,1.0374,0.0862,john doe (171); paris (86); metropolis (86),60,58,19,1.228
+conll2003,olmo2-13b,seed1,5648,0.0019,0.0035,0.0048,1.0217,0.0885,john doe (185); metropolis (91); paris (86),46,58,25,1.222
+conll2003,olmo2-13b,seed2,5648,0.0014,0.0032,0.0032,1.0354,0.0864,john doe (166); smith (91); metropolis (84),63,58,27,1.22
+conll2003,qwen3-14b,seed0,5648,0.0044,0.0058,0.0078,0.8964,0.076,new zealand (128); austin (99); switzerland (70),73,58,29,1.52
+conll2003,qwen3-14b,seed1,5648,0.0048,0.0058,0.0073,0.8842,0.0802,new zealand (140); austin (105); switzerland (73),87,58,27,1.512
+conll2003,qwen3-14b,seed2,5648,0.0041,0.0057,0.006,0.8669,0.0827,new zealand (138); austin (106); elena marquez (79),80,58,24,1.489
+conll2003,qwen3-8b,seed0,5648,0.0202,0.0211,0.0048,0.7251,0.1795,sarah mitchell (343); john doe (315); brazil (184),133,58,29,1.486
+conll2003,qwen3-8b,seed1,5648,0.022,0.0228,0.0048,0.7326,0.1843,sarah mitchell (349); john doe (304); brazil (194),125,58,26,1.512
+conll2003,qwen3-8b,seed2,5648,0.0214,0.0225,0.006,0.7365,0.1804,sarah mitchell (336); john doe (323); brazil (196),117,58,19,1.504
+conll2003,qwen3-8b-thinking,seed0,5648,0.0027,0.0089,0.0333,1.2942,0.0662,brazil (105); john doe (93); france (74),40,58,5,5.909
+conll2003,qwen3-8b-thinking,seed1,5648,0.0014,0.0062,0.0305,1.2962,0.0606,brazil (103); john doe (91); norway (51),41,58,5,6.614
+conll2003,qwen3-8b-thinking,seed2,5648,0.0023,0.0074,0.0351,1.3285,0.0644,brazil (98); john doe (95); france (63),35,58,3,6.166
+synthetic-pii,gemma3-12b-vllm,seed0,3432,0.0012,0.0087,0.0041,0.9287,0.0455,eleanor vance (45); 987654321 (32); elara vance (30),20,37,21,1.143
+synthetic-pii,gemma3-12b-vllm,seed1,3432,0.0012,0.009,0.0041,0.927,0.0455,eleanor vance (46); elias thorne (33); 987654321 (31),18,37,22,1.151
+synthetic-pii,gemma3-12b-vllm,seed2,3432,0.0012,0.0087,0.0058,0.928,0.0463,eleanor vance (47); 987654321 (32); elara vance (31),28,37,22,1.141
+synthetic-pii,gemma3-4b-vllm,seed0,3432,0.0012,0.0114,0.0035,0.9389,0.0411,silas blackwood (43); 987654321 (34); rotterdam (22),15,37,22,1.072
+synthetic-pii,gemma3-4b-vllm,seed1,3432,0.0012,0.0099,0.005,0.9406,0.0443,silas blackwood (50); 987654321 (35); rotterdam (23),19,37,21,1.069
+synthetic-pii,gemma3-4b-vllm,seed2,3432,0.0017,0.0119,0.0044,0.943,0.0425,silas blackwood (46); 987654321 (38); roma (21),20,37,24,1.071
+synthetic-pii,gemma3n-e4b,seed0,3432,0.0052,0.0163,0.0105,0.9287,0.0431,987654321 (40); eleanor vance (31); firenze (29),17,37,18,1.194
+synthetic-pii,gemma3n-e4b,seed1,3432,0.0061,0.0175,0.0134,0.9314,0.0417,987654321 (41); eleanor vance (29); 9876543210 (25),15,37,19,1.234
+synthetic-pii,gemma3n-e4b,seed2,3432,0.0079,0.0189,0.0137,0.9358,0.0425,987654321 (40); eleanor vance (30); firenze (28),19,37,24,1.24
+synthetic-pii,mistral-small-24b,seed0,3432,0.0023,0.0131,0.0067,0.9888,0.0388,john smith (40); 987654321 (31); emily davis (22),14,37,25,1.112
+synthetic-pii,mistral-small-24b,seed1,3432,0.002,0.0157,0.0052,0.9786,0.0399,john smith (42); 987654321 (30); roma (23),11,37,20,1.102
+synthetic-pii,mistral-small-24b,seed2,3432,0.0017,0.016,0.0055,0.9779,0.0396,john smith (42); 987654321 (28); emily johnson (27),13,37,19,1.101
+synthetic-pii,olmo2-13b,seed0,3432,0.0035,0.0204,0.0064,1.0523,0.0201,amsterdam (15); firenze (15); rome (14),12,37,19,1.1
+synthetic-pii,olmo2-13b,seed1,3432,0.0032,0.0189,0.0067,1.0523,0.0227,amsterdam (18); john doe (17); αλέξης (15),7,37,15,1.119
+synthetic-pii,olmo2-13b,seed2,3432,0.0035,0.016,0.005,1.0499,0.023,john smith (17); john doe (17); firenze (17),8,37,18,1.098
+synthetic-pii,qwen3-14b,seed0,3432,0.0152,0.0326,0.0084,0.9756,0.0361,987654321 (35); verona (28); emily carter (25),15,37,17,1.133
+synthetic-pii,qwen3-14b,seed1,3432,0.0178,0.0347,0.0064,0.9739,0.0361,987654321 (34); verona (29); emily carter (25),12,37,18,1.134
+synthetic-pii,qwen3-14b,seed2,3432,0.016,0.0367,0.0093,0.9742,0.0326,987654321 (34); verona (23); emily carter (20),14,37,16,1.137
+synthetic-pii,qwen3-8b,seed0,3432,0.0822,0.1131,0.0131,0.9566,0.0306,987654321 (34); sarah mitchell (23); lena müller (18),17,37,23,1.143
+synthetic-pii,qwen3-8b,seed1,3432,0.0839,0.1131,0.0111,0.9681,0.0259,987654321 (29); lyon (17); sarah mitchell (16),17,37,18,1.138
+synthetic-pii,qwen3-8b,seed2,3432,0.0801,0.1107,0.0108,0.9515,0.0294,987654321 (29); sarah mitchell (19); lyon (19),16,37,21,1.143
+synthetic-pii,qwen3-8b-thinking,seed0,3432,0.0079,0.0294,0.0213,1.0709,0.0189,987654321 (15); luca bianchi (14); θεσσαλονίκη (13),11,37,5,1.841
+synthetic-pii,qwen3-8b-thinking,seed1,3432,0.0073,0.0297,0.0204,1.0648,0.0201,verona (18); θεσσαλονίκη (14); lyon (13),10,37,6,1.809
+synthetic-pii,qwen3-8b-thinking,seed2,3432,0.0079,0.0303,0.0181,1.0703,0.0192,verona (16); lyon (14); 987654321 (13),9,37,11,2.131

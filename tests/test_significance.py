@@ -1,6 +1,6 @@
 import numpy as np
 
-from src.utils.ner_evaluation import holm, paired_bootstrap, permutation_test, two_level_bootstrap
+from src.utils.ner_evaluation import averaged_bootstrap, holm, paired_bootstrap, permutation_test, two_level_bootstrap
 
 # per-sentence (tp, fp, fn) for 200 sentences of one entity each
 HIT = [1, 0, 0]
@@ -85,3 +85,50 @@ def test_holm_adjusts_in_input_order_and_keeps_the_order_of_ranks():
     adjusted = holm([0.01, 0.04, 0.03])
 
     assert np.allclose(adjusted, [0.03, 0.06, 0.06])
+
+
+def own_clusters(counts: np.ndarray) -> np.ndarray:
+    return np.arange(counts.shape[-2])
+
+
+def test_averaged_bootstrap_of_equal_sets_is_zero_width():
+    difference, low, high = averaged_bootstrap(
+        [SEEDS_RIGHT, SEEDS_WRONG], [SEEDS_RIGHT, SEEDS_WRONG], [own_clusters(SEEDS_RIGHT)] * 2, n=200, seed=1
+    )
+
+    assert difference == low == high == 0
+
+
+def test_averaged_bootstrap_weighs_each_dataset_equally_whatever_its_size():
+    # a 0.4 gain on 200 sentences and none on 2,000 average to a 0.2 gain
+    large = np.stack([hit_counts(0.7, sentences=2000) for _ in range(3)])
+    difference, low, high = averaged_bootstrap(
+        [SEEDS_RIGHT, large], [SEEDS_WRONG, large], [own_clusters(SEEDS_RIGHT), own_clusters(large)], n=500, seed=1
+    )
+
+    single, _, _ = paired_bootstrap(SEEDS_RIGHT, SEEDS_WRONG, n=10)
+    assert np.isclose(difference, single / 2)
+    assert low < difference < high
+
+
+def test_averaged_bootstrap_widens_when_sentences_of_one_document_share_their_outcome():
+    # 20 documents of 10 sentences each, every sentence of a document hit or missed alike
+    documents = np.repeat(np.arange(20), 10)
+    shares = RNG.random(20) < 0.7
+    shared = np.stack([np.array([HIT if shares[d] else MISS for d in documents])] * 3)
+
+    _, sentence_low, sentence_high = averaged_bootstrap([shared], [SEEDS_TIGHT], [own_clusters(shared)], n=500, seed=1)
+    _, document_low, document_high = averaged_bootstrap([shared], [SEEDS_TIGHT], [documents], n=500, seed=1)
+
+    assert document_high - document_low > sentence_high - sentence_low
+
+
+def test_averaged_bootstrap_widens_when_seeds_are_resampled_and_scatter():
+    _, sentence_low, sentence_high = averaged_bootstrap(
+        [SEEDS_SCATTERED], [SEEDS_TIGHT], [own_clusters(SEEDS_SCATTERED)], n=500, seed=1
+    )
+    _, seed_low, seed_high = averaged_bootstrap(
+        [SEEDS_SCATTERED], [SEEDS_TIGHT], [own_clusters(SEEDS_SCATTERED)], n=500, seed=1, resample_seeds=True
+    )
+
+    assert seed_high - seed_low > sentence_high - sentence_low

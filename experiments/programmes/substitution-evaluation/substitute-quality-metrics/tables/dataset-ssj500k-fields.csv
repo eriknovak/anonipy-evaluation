@@ -1,0 +1,6 @@
+field,type,distinct,values
+text,text,,
+language,categorical,1,Slovene
+tokenized_text,text,,
+ner,text,,
+sentence_id,categorical,318,ssj34.195.797; ssj34.196.798; ssj34.197.799; ssj34.197.802; ssj34.199.804

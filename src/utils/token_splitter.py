@@ -1,19 +1,10 @@
-import importlib
-
-
-#===============================================	
+#===============================================
 # TOKEN SPLITTER CLASS
 #===============================================
 
 
 class SpaCyTokenSplitter:
-    def __init__(self, lang=None):
-        try:
-            import spacy  # noqa
-        except ModuleNotFoundError as error:
-            raise error.__class__("Please install spacy with: `pip install spacy`")
-        if lang is None:
-            lang = ("en", "English")  # Default to English if no language is specified
+    def __init__(self, lang: str = "en"):
         self.nlp = self._prepare_pipeline(lang)
 
     def __call__(self, text):
@@ -21,21 +12,22 @@ class SpaCyTokenSplitter:
         for token in doc:
             yield token.text, token.idx, token.idx + len(token.text)
 
-    def _prepare_pipeline(self, lang: tuple):
+    def _prepare_pipeline(self, lang: str):
         """Prepare the spacy pipeline.
 
-        Prepares the pipeline for processing the text in the corresponding
-        provided language.
+        Args:
+            lang: The spaCy language code, such as "en", or "xx" for a language
+                spaCy has no rules for.
 
         Returns:
-            The spacy text processing and extraction pipeline.
+            The blank spaCy pipeline of the language with a sentencizer.
 
         """
-        # load the appropriate parser for the language
-        module_lang, class_lang = lang[0].lower(), lang[1].lower().title()
-        language_module = importlib.import_module(f"spacy.lang.{module_lang}")
-        language_class = getattr(language_module, class_lang)
-        # initialize the language parser
-        nlp = language_class()
+        try:
+            import spacy
+        except ModuleNotFoundError as error:
+            raise error.__class__("Please install spacy with: `pip install spacy`")
+
+        nlp = spacy.blank(lang)
         nlp.add_pipe("sentencizer")
         return nlp

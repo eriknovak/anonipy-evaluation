@@ -34,6 +34,7 @@ term; never remove one a record still uses.
 - **Percentile**: the value below which a given share of a distribution falls; the 95th percentile is exceeded by 5% of values.
 - **q05, q50, q95** (q05, q50, q95): the 5th, 50th (median) and 95th percentiles of a distribution.
 - **Non-inferiority margin** (margin): the largest loss of score still read as no worse; a model is equivalent when the lower end of its interval for the difference lies above minus the margin.
+- **Cluster bootstrap** (document interval): a bootstrap that resamples whole groups of units, here a court document's sentences or chunks, so units that share names are drawn together and the interval is not too narrow.
 - **Paired sentence bootstrap** (sentence interval): a bootstrap that resamples whole test sentences, the same draw for both models, so the interval of their difference keeps the sentences they share.
 - **Two-level bootstrap** (two-level interval): a bootstrap that first resamples each model's generations, then the test sentences, so the interval also carries the variation between generations.
 - **Chi-square test**: a test of whether observed variances exceed the variances a model predicts, summing each squared ratio weighted by its degrees of freedom.
@@ -48,8 +49,12 @@ term; never remove one a record still uses.
 - **Replacement file**: the map from each source entity text to the one substitute a language model gave it, saved per model and dataset.
 - **Failed search**: a source entity whose substitute is not found in the substituted sentence, so it drops out of the rebuilt gold; often the source text was never replaced at all.
 - **Merged entity**: two source entities that received the same substitute, so the rebuilt gold holds one entity where the source held two.
-- **Fixed scoring**: the earlier experiment's corrected exact matching, which counts nothing for a sentence with no gold and no predicted entity, where the paper's code counted a full hit.
+- **Fixed scoring**: fixed-scoring-significance's corrected exact matching, which counts nothing for a sentence with no gold and no predicted entity, where the paper's code counted a full hit.
 - **Seeded run** (generation): one complete pass of a model over a test set, giving every entity a substitute, started from one run seed.
+- **The paper**: the anonipy paper these records evaluate, which compares 18 locally run language models for entity substitution and scores them with fine-tuned GLiNER checkpoints; anonipy is its open-source anonymization library, whose default model the records inform.
+- **Newer models** (compared models): the six models compared with Gemma3-12B, the paper's best local model: Qwen3-8B, Qwen3-14B, Gemma 3n E4B, Mistral Small 24B and OLMo 2 13B, released after the paper, and its cheaper Gemma3-4B.
+- **The paper's checkpoint** (fine-tuned GLiNER): one of the paper's two GLiNER checkpoints, fine-tuned on Synthetic PII or on CoNLL-2003 and used only on its own dataset.
+- **Single score** (the paper's Synthetic PII score): exact F1 of the paper's checkpoint on Synthetic PII alone, with copies counted as found; the five-dataset score is protected exact F1 averaged over five datasets.
 - **The paper's set**: the substituted test set the paper under evaluation built with one model, re-scored by the earlier experiment; the paper compared 18 locally run models.
 - **Read beside**: a variant reported next to the tested comparisons but tested by none, so it cannot change the verdict.
 - **Run seed**: the number one generation of a model starts from; each request's sampling seed is derived from it, the sentence and the entity, so a rerun repeats every substitute.
@@ -60,14 +65,43 @@ term; never remove one a record still uses.
 - **Ollama**: a tool that runs language models on a local machine; the paper generated its substitutes through it.
 - **Copied substitute** (copied share): a substitute equal to its source text, so the entity is left in place; the copied share is their part of all substitutes.
 - **Distinct substitute share**: the part of substitutes that only one distinct source text received; a low share means a model reuses the same few substitutes.
+- **Near-copied substitute** (near-copy, near-copied share): a substitute that is not a copy but whose edit similarity with its source, ignoring case, is 0.85 or more, such as "Ivan Horvath" for "Ivan Horvat".
+- **Contained substitute** (contained share): a substitute that holds its source text or sits inside it, ignoring case, the shorter text four characters or more, such as "Dr. Ivan Horvat"; counted only when neither copied nor near-copied.
+- **Charged share** (charged): the part of substitutes that are copied, near-copied or contained, three classes that never overlap; protected exact F1 counts each such gold entity as a miss.
+- **Edit similarity**: one minus the Levenshtein distance between two strings over the longer one's length, so 1 means equal; the distance is the fewest single-character insertions, deletions and substitutions turning one into the other.
+- **Protected exact F1**: exact F1 in which a gold entity whose substitute is copied, near-copied or contained counts as a miss, even when GLiNER finds it; higher means more substitutes are found as the right entity and fewer leak.
+- **Multilingual GLiNER**: the public GLiNER urchade/gliner_multi-v2.1, used without fine-tuning to score every dataset with one detector.
+- **Distinct substitutes per source entity**: the number of distinct substitutes a model gave, divided by the number of distinct source texts, per dataset; below 1 means it gave the same substitute to different sources.
+- **Varied source share**: of the distinct source texts, the share a model gave more than one distinct substitute; high means it renames the same entity differently.
+- **Shared substitute share**: of the distinct substitutes, the share a model gave to more than one distinct source; high means it reuses one name for different entities.
+- **Top-five substitute share**: the part of all substitutes taken by the five most frequent ones; a high share means a model falls back on a few fillers.
+- **Source-text share**: the part of source entities of four characters or more whose text, ignoring case and whitespace, still occurs in their rebuilt unit, whether left by the model or by a failed search.
+- **One-change reading**: the earlier experiment's comparison on Synthetic PII with its fine-tuned detector, changing only the copy charge, so a changed word is due to the charge alone.
+- **Plain exact F1**: exact F1 under the multilingual GLiNER with no copy charge, averaged over the five datasets; it separates the effect of the datasets from the effect of the charge.
+- **Pass line**: the line between a passing word, better or equivalent, and worse; a model crosses it when one score passes it and another reads it worse.
+- **Leave-one-dataset-out** (left-out dataset, cut): the comparison repeated five times, each time averaging over four datasets, to see whether one dataset decides a word.
 - **Lost entity** (lost as misses): a source entity missing from the rebuilt gold of its sentence; counted as a miss, it charges the model for substitutes the rebuild could not place.
 - **Regenerated reference**: Gemma3-12B generating its substitutes again on this experiment's generation path, three times, as the model every newer model is compared with.
 - **Tokenizer**: the part of a language model that splits text into the tokens it reads and writes; token counts here use each model's own tokenizer.
 - **vLLM**: an open-source engine that serves a language model on a GPU and answers many requests in one batch.
 - **Thinking mode** (reasoning, thinking on): a setting of reasoning models such as Qwen3 that lets the model write out its reasoning before the answer; only the answer is kept as the substitute.
 
+## Datasets and sources
+
+- **Direct identifier**: an entity that identifies a person on its own, such as a full name; TAB marks it for masking.
+- **Quasi identifier**: an entity that identifies a person only together with others, such as a date, place or job; TAB marks it for masking too.
+- **MAPA**: EU legal texts annotated with personal entities for anonymization in the EU's official languages; the test split used here holds 21 languages, as language versions of two court judgments.
+- **TAB** (Text Anonymization Benchmark): English ECHR judgments in which every personal identifier is annotated as a direct identifier, a quasi identifier or one needing no mask.
+- **ECHR** (European Court of Human Rights): the court whose published judgments make up TAB.
+- **EU** (European Union): the union of member states whose legal texts, in its official languages, make up MAPA.
+
 ## Other
 
+- **Outcome word** (word): the label a rule gives a clause or record: better, equivalent, worse or undecided for a comparison; confirmed, refuted or inconclusive for a bar; adopted, rejected or partial for a record, partial when its decisive clauses split.
+- **Reading** (single-score, broader-score, undecided reading): the named branch of a Verdict rule an outcome takes, saying what follows from it, such as which score the paper reports.
+- **Adoption candidate**: a change to the evaluation code a verdict suggests, written as a proposal; a later development task adopts it.
+- **Design critique**: a review of an experiment's design by a separate reviewer before its runs; it proposes changes, and the user accepts or declines each.
+- **Tier** (tracked, scratch): the class of a run and the folder its outputs go to; tracked runs feed findings, scratch runs only test code.
 - **Clause**: one prediction a record states before its runs, such as a hypothesis H1, a comparison C1 or a question Q1; a finding reads a clause when it reports the quantity the clause names.
 - **Reproduction check** (Table 1 check, reproduction gate): the test that the paper's scoring, recomputed from the saved predictions, matches the paper's Table 1 within 0.005; a test set that fails it is left out of the fixed-score tables.
 - **Separated**: a difference whose Holm-adjusted permutation p is below 0.05; a pair not tested has no p and is neither.
@@ -81,4 +115,7 @@ term; never remove one a record still uses.
 - **Run map**: the config listing every generated test set to predict, with its variant, dataset and seed.
 - **Bonferroni split**: dividing the error rate over the comparisons made, so 5% over six comparisons gives a 98.3% interval per comparison.
 - **Variant** (arm): one version of the method an experiment compares, declared in `variants.yaml` before its runs, with a round and an optional parent it changes.
-
+- **LLM** (large language model): a neural network trained on large text corpora that writes text from a prompt; here the models that write the substitutes.
+- **Zero-shot**: used on a task's data without training on it; the multilingual GLiNER predicts entities in test sets it was never fine-tuned on.
+- **BIO** (BIO tags): a token labelling scheme marking each token as the beginning of an entity, inside one, or outside any, so multi-word entities can be labelled.
+- **MIT** (MIT License): a permissive open-source licence that allows reuse and changes with attribution.

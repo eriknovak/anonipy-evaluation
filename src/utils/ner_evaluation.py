@@ -398,29 +398,81 @@ def two_level_bootstrap(
         ValueError: If the two count arrays cover different numbers of sentences.
     """
     counts_by_seed_a, counts_by_seed_b = _counts_by_seed(counts_by_seed_a, counts_by_seed_b)
-    sentences = counts_by_seed_a.shape[1]
+    # one dataset whose sentences are their own clusters, with seeds drawn too
+    return averaged_bootstrap(
+        [counts_by_seed_a], [counts_by_seed_b], [np.arange(counts_by_seed_a.shape[1])],
+        n=n, seed=seed, level=level, resample_seeds=True,
+    )
+
+def averaged_bootstrap(
+    units_a: List[np.ndarray],
+    units_b: List[np.ndarray],
+    clusters: List[np.ndarray],
+    n: int = 1000,
+    seed: int = 0,
+    level: float = 0.95,
+    resample_seeds: bool = False,
+) -> Tuple[float, float, float]:
+    """The dataset-averaged, seed-averaged F1 difference of two models with its paired cluster interval.
+
+    Each resample draws, within each dataset, its clusters with replacement, a
+    document or a sentence, and keeps every unit of a drawn cluster; both models
+    are scored on the same draw, so the interval is paired. Its statistic is
+    the seed-averaged F1 difference of each dataset, averaged over the datasets
+    with equal weight. With one dataset whose units are their own clusters it
+    is the paired sentence bootstrap of `paired_bootstrap`.
+
+    Args:
+        units_a: Model a's per-unit (tp, fp, fn) per seed, one (seeds, units, 3) array per dataset.
+        units_b: Model b's counts on the same units of the same datasets; its seeds may differ in number.
+        clusters: The cluster of each unit, one array of length units per dataset.
+        n: The number of resamples.
+        seed: The resampling seed.
+        level: The interval's confidence level.
+        resample_seeds: Also draw each model's seeds with replacement in every resample,
+            independently, as `two_level_bootstrap` does, so the interval carries the seed spread.
+
+    Returns:
+        The averaged difference on all units, and the interval's low and high ends.
+
+    Raises:
+        ValueError: If the lists differ in length, or a dataset's arrays differ in units.
+    """
+    if not len(units_a) == len(units_b) == len(clusters):
+        raise ValueError(f"datasets differ in number: {len(units_a)}, {len(units_b)}, {len(clusters)} clusters")
+    datasets = []
+    for counts_a, counts_b, labels in zip(units_a, units_b, clusters):
+        counts_a, counts_b = _counts_by_seed(counts_a, counts_b)
+        if len(labels) != counts_a.shape[1]:
+            raise ValueError(f"{len(labels)} cluster labels for {counts_a.shape[1]} units")
+        # each unit's cluster as an index into the drawn cluster weights
+        _, codes = np.unique(np.asarray(labels), return_inverse=True)
+        datasets.append((counts_a, counts_b, codes))
     rng = np.random.default_rng(seed)
 
-    # draw both levels for every resample, in batches to bound memory
+    # draw every dataset's clusters for each resample, in batches to bound memory
     differences = []
     for start in range(0, n, RESAMPLE_BATCH):
         size = min(RESAMPLE_BATCH, n - start)
-        # times each sentence is drawn, shape (size, sentences)
-        weights = rng.multinomial(sentences, np.full(sentences, 1 / sentences), size=size)
-        f1_by_model = []
-        for counts in (counts_by_seed_a, counts_by_seed_b):
-            # summed counts per resample and seed, shape (size, seeds, 3)
-            summed = np.einsum("bs,ksc->bkc", weights, counts)
-            f1 = _f1_from_counts(summed[:, :, None, :])
-            drawn = rng.integers(len(counts), size=(size, len(counts)))
-            f1_by_model.append(np.take_along_axis(f1, drawn, axis=1).mean(axis=1))
-        differences.append(f1_by_model[0] - f1_by_model[1])
+        averaged = np.zeros(size)
+        for counts_a, counts_b, codes in datasets:
+            count = codes.max() + 1
+            # times each unit is drawn, through its cluster, shape (size, units)
+            weights = rng.multinomial(count, np.full(count, 1 / count), size=size)[:, codes]
+            f1_by_model = []
+            for counts in (counts_a, counts_b):
+                f1 = _f1_from_counts(np.einsum("bu,kuc->bkc", weights, counts)[:, :, None, :])
+                if resample_seeds:
+                    f1 = np.take_along_axis(f1, rng.integers(len(counts), size=(size, len(counts))), axis=1)
+                f1_by_model.append(f1.mean(axis=1))
+            averaged += (f1_by_model[0] - f1_by_model[1]) / len(datasets)
+        differences.append(averaged)
 
     # percentile interval at the given level
     tail = (1 - level) / 2 * 100
     low, high = np.percentile(np.concatenate(differences), [tail, 100 - tail])
-    difference = _seed_averaged_f1(counts_by_seed_a) - _seed_averaged_f1(counts_by_seed_b)
-    return difference, float(low), float(high)
+    difference = np.mean([_seed_averaged_f1(a) - _seed_averaged_f1(b) for a, b, _ in datasets])
+    return float(difference), float(low), float(high)
 
 
 def permutation_test(counts_a: np.ndarray, counts_b: np.ndarray, n: int = 10000, seed: int = 0) -> float:

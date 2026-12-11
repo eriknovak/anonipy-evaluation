@@ -111,14 +111,31 @@ def remove_duplicates(lst: list) -> list:
     return result
 
 
+# the spaCy language code of each test-set language name
 LANGUAGE_MAPPING = {
-    "Dutch": ("nl", "Dutch"),
-    "Slovene": ("sl", "Slovenian"),
-    "Italian": ("it", "Italian"),
-    "Greek": ("el", "Greek"),
-    "French": ("fr", "French"),
-    "English": ("en", "English"),
-    "German": ("de", "German"),
+    "Bulgarian": "bg",
+    "Czech": "cs",
+    "Danish": "da",
+    "Dutch": "nl",
+    "English": "en",
+    "Estonian": "et",
+    "Finnish": "fi",
+    "French": "fr",
+    "German": "de",
+    "Greek": "el",
+    "Hungarian": "hu",
+    "Irish": "ga",
+    "Italian": "it",
+    "Latvian": "lv",
+    "Lithuanian": "lt",
+    # spaCy has no Maltese rules: the multi-language tokenizer splits it
+    "Maltese": "xx",
+    "Portuguese": "pt",
+    "Romanian": "ro",
+    "Slovak": "sk",
+    "Slovene": "sl",
+    "Spanish": "es",
+    "Swedish": "sv",
 }
 
 
