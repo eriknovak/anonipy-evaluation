@@ -29,6 +29,13 @@ ORIGINAL = example(
 )
 
 
+SUBSTITUTED = example(
+    "Janez Horvat paid on October 1, 2023 in Celje.",
+    ["Janez", "Horvat", "paid", "on", "October", "1", ",", "2023", "in", "Celje", "."],
+    [[0, 1, "person"], [9, 9, "city"]],
+)
+
+
 def by_source(records):
     return {record["original_text"]: record for record in records}
 
@@ -39,47 +46,33 @@ def by_source(records):
 
 
 def test_trace_recovers_the_sentences_own_substitute_over_the_files():
-    substituted = example(
-        "Janez Horvat paid on October 1, 2023 in Celje.",
-        ["Janez", "Horvat", "paid", "on", "October", "1", ",", "2023", "in", "Celje", "."],
-        [[0, 1, "person"], [9, 9, "city"]],
-    )
     # the file keeps the substitute another sentence got for the same names
     replacements = {"Ivan Novak": "Marko Kos", "Ljubljana": "Maribor", "October 1 , 2023": "May 5, 2020"}
 
-    records = by_source(trace.trace_substitutes([ORIGINAL], [substituted], replacements))
+    records = by_source(trace.trace_substitutes([ORIGINAL], [SUBSTITUTED], replacements))
 
     assert records["Ivan Novak"]["generated_text"] == "Janez Horvat"
     assert records["Ljubljana"]["generated_text"] == "Celje"
-    assert records["Ivan Novak"]["traced_by"] == "alignment"
+    assert records["Ivan Novak"]["traced_by"] == trace.BY_ALIGNMENT
 
 
 def test_trace_falls_back_to_the_file_for_a_source_the_rebuild_never_placed():
-    substituted = example(
-        "Janez Horvat paid on October 1, 2023 in Celje.",
-        ["Janez", "Horvat", "paid", "on", "October", "1", ",", "2023", "in", "Celje", "."],
-        [[0, 1, "person"], [9, 9, "city"]],
-    )
     replacements = {"Ivan Novak": "Janez Horvat", "Ljubljana": "Celje", "October 1 , 2023": "May 5, 2020"}
 
-    records = by_source(trace.trace_substitutes([ORIGINAL], [substituted], replacements))
+    records = by_source(trace.trace_substitutes([ORIGINAL], [SUBSTITUTED], replacements))
 
     assert records["October 1 , 2023"]["generated_text"] == "May 5, 2020"
-    assert records["October 1 , 2023"]["traced_by"] == "replacement file"
+    assert records["October 1 , 2023"]["traced_by"] == trace.BY_FILE
 
 
 def test_trace_marks_a_gold_entity_no_source_explains():
-    substituted = example(
-        "Janez Horvat paid on October 1, 2023 in Celje.",
-        ["Janez", "Horvat", "paid", "on", "October", "1", ",", "2023", "in", "Celje", "."],
-        # the rebuild also annotated "paid", which no source produced
-        [[0, 1, "person"], [2, 2, "person"], [9, 9, "city"]],
-    )
+    # the rebuild also annotated "paid", which no source produced
+    substituted = {**SUBSTITUTED, "ner": [[0, 1, "person"], [2, 2, "person"], [9, 9, "city"]]}
     replacements = {"Ivan Novak": "Janez Horvat", "Ljubljana": "Celje", "October 1 , 2023": "May 5, 2020"}
 
     records = trace.trace_substitutes([ORIGINAL], [substituted], replacements)
 
-    untraced = [r for r in records if r["traced_by"] == "untraced"]
+    untraced = [r for r in records if r["traced_by"] == trace.UNTRACED]
     assert [(r["original_text"], r["generated_text"]) for r in untraced] == [("", "paid")]
 
 
@@ -87,12 +80,14 @@ def test_trace_marks_a_gold_entity_no_source_explains():
     "substituted_text, span, substitute, expected",
     [
         ("Janez Horvat paid on October 1, 2023 in Celje.", (4, 7), "May 5, 2020", trace.SPACING),
+        # a spacing mismatch whose substitute also copies its source: the spacing cause comes first
+        ("Janez Horvat paid on October 1, 2023 in Celje.", (4, 7), "October 1, 2023", trace.SPACING),
         ("Janez Horvat paid on May 5, 2020 in Ljubljana.", (9, 9), " ", trace.EMPTY_REPLY),
-        ("Ivan Novak paid on May 5, 2020 in Celje.", (0, 1), "Ivan Novak", trace.COPIED),
+        ("Ivan Novak paid on May 5, 2020 in Celje.", (0, 1), "Ivan Novak", trace.COPIED_OR_CONTAINED),
         ("Janez Horvat paid on May 5, 2020 in Celje.", (0, 1), "Janez Horvat", None),
     ],
 )
-def test_left_in_place_cause_takes_the_first_cause_that_fits(substituted_text, span, substitute, expected):
+def test_left_in_place_cause_names_each_cause_or_none(substituted_text, span, substitute, expected):
     substituted = example(substituted_text, substituted_text.split(), [])
 
     assert trace.left_in_place_cause(ORIGINAL, substituted, span, substitute) == expected

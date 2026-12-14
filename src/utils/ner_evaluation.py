@@ -291,7 +291,7 @@ def evaluate_ner_performance(
 # ======================================
 
 
-def _f1_from_counts(counts: np.ndarray) -> np.ndarray:
+def f1_from_counts(counts: np.ndarray) -> np.ndarray:
     """F1 from per-sentence (tp, fp, fn) counts summed over the sentence axis, the second to last."""
     tp, fp, fn = np.moveaxis(counts.sum(axis=-2), -1, 0)
     denominator = 2 * tp + fp + fn
@@ -310,13 +310,13 @@ def bootstrap_f1(counts: np.ndarray, n: int = 1000, seed: int = 0) -> Tuple[floa
         The F1 on all sentences and the interval's low and high ends.
     """
     def statistic(index, axis=-1):
-        return _f1_from_counts(counts[index])
+        return f1_from_counts(counts[index])
 
     result = stats.bootstrap(
         (np.arange(len(counts)),), statistic, n_resamples=n, method="percentile", batch=RESAMPLE_BATCH, rng=seed
     )
     interval = result.confidence_interval
-    return float(_f1_from_counts(counts)), float(interval.low), float(interval.high)
+    return float(f1_from_counts(counts)), float(interval.low), float(interval.high)
 
 
 def _counts_by_seed(counts_a: np.ndarray, counts_b: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
@@ -330,7 +330,7 @@ def _counts_by_seed(counts_a: np.ndarray, counts_b: np.ndarray) -> Tuple[np.ndar
 
 def _seed_averaged_f1(counts_by_seed: np.ndarray) -> float:
     """F1 of each seed on all sentences, averaged over seeds."""
-    return float(_f1_from_counts(counts_by_seed).mean())
+    return float(f1_from_counts(counts_by_seed).mean())
 
 
 def paired_bootstrap(
@@ -358,7 +358,7 @@ def paired_bootstrap(
     counts_a, counts_b = _counts_by_seed(counts_a, counts_b)
 
     def statistic(index, axis=-1):
-        return _f1_from_counts(counts_a[:, index]).mean(axis=0) - _f1_from_counts(counts_b[:, index]).mean(axis=0)
+        return f1_from_counts(counts_a[:, index]).mean(axis=0) - f1_from_counts(counts_b[:, index]).mean(axis=0)
 
     result = stats.bootstrap(
         (np.arange(counts_a.shape[1]),),
@@ -461,7 +461,7 @@ def averaged_bootstrap(
             weights = rng.multinomial(count, np.full(count, 1 / count), size=size)[:, codes]
             f1_by_model = []
             for counts in (counts_a, counts_b):
-                f1 = _f1_from_counts(np.einsum("bu,kuc->bkc", weights, counts)[:, :, None, :])
+                f1 = f1_from_counts(np.einsum("bu,kuc->bkc", weights, counts)[:, :, None, :])
                 if resample_seeds:
                     f1 = np.take_along_axis(f1, rng.integers(len(counts), size=(size, len(counts))), axis=1)
                 f1_by_model.append(f1.mean(axis=1))
@@ -502,7 +502,7 @@ def permutation_test(counts_a: np.ndarray, counts_b: np.ndarray, n: int = 10000,
     index_b = index_a + len(counts_a)
 
     def statistic(index_x, index_y, axis=-1):
-        return _f1_from_counts(stacked[index_x]) - _f1_from_counts(stacked[index_y])
+        return f1_from_counts(stacked[index_x]) - f1_from_counts(stacked[index_y])
 
     result = stats.permutation_test(
         (index_a, index_b), statistic, permutation_type="samples", n_resamples=n, batch=RESAMPLE_BATCH, rng=seed

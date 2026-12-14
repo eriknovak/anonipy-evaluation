@@ -20,7 +20,7 @@ import re
 from collections import defaultdict
 from typing import Dict, List, Optional, Tuple
 
-from src.utils.substitute_metrics import CLEAN, copy_class
+from src.utils.substitute_metrics import CLEAN, copy_class, without_spaces
 
 
 # ======================================
@@ -36,7 +36,7 @@ UNTRACED = "untraced"
 # why a source entity still stands in its substituted sentence, in the order they are tried (D6)
 SPACING = "spacing mismatch"
 EMPTY_REPLY = "empty reply"
-COPIED = "copied or contained"
+COPIED_OR_CONTAINED = "copied or contained"
 REPEATED = "repeated in sentence"
 OTHER = "other"
 
@@ -50,11 +50,6 @@ Span = Tuple[int, int]
 # ======================================
 # Helpers
 # ======================================
-
-
-def _compact(text: str) -> str:
-    """The text without whitespace; a gold text is its tokens joined by spaces, a substitute is raw."""
-    return "".join(text.split())
 
 
 def _span_text(example: dict, span: Span) -> str:
@@ -85,7 +80,7 @@ def _template(example: dict) -> Tuple[List[str], List[Span]]:
 
 def _flexible(text: str) -> str:
     """A pattern for the text with any whitespace between its characters."""
-    return r"\s*".join(re.escape(char) for char in _compact(text))
+    return r"\s*".join(re.escape(char) for char in without_spaces(text))
 
 
 def _align(parts: List[str], choices: Optional[List[List[str]]], substituted_text: str) -> Optional[List[str]]:
@@ -106,12 +101,12 @@ def _align(parts: List[str], choices: Optional[List[List[str]]], substituted_tex
     return None if match is None else [match.group(f"s{slot}") for slot in range(len(parts) // 2)]
 
 
-def _gold_texts(example: dict) -> Dict[str, List[str]]:
-    """The gold texts of an example per label, longest first, so a longer substitute wins a tie."""
+def _gold_texts(example: dict) -> Dict[str, set]:
+    """The gold texts of an example per label."""
     texts = defaultdict(set)
     for start, end, label in example["ner"]:
         texts[label].add(_span_text(example, (start, end)))
-    return {label: sorted(values, key=len, reverse=True) for label, values in texts.items()}
+    return dict(texts)
 
 
 def _trace_sentence(original: dict, substituted: dict) -> Dict[Span, str]:
@@ -126,6 +121,7 @@ def _trace_sentence(original: dict, substituted: dict) -> Dict[Span, str]:
     for start, end, label in original["ner"]:
         labels[(start, end)].add(label)
     gold = _gold_texts(substituted)
+    # longest first, so a longer substitute wins a tie
     choices = [sorted({t for label in labels[span] for t in gold.get(label, [])}, key=len, reverse=True) for span in placed]
 
     texts = _align(parts, choices, substituted["text"]) or _align(parts, None, substituted["text"])
@@ -159,7 +155,7 @@ def trace_substitutes(original: List[dict], substituted: List[dict], replacement
     """
     if len(original) != len(substituted):
         raise ValueError(f"{len(original)} original examples but {len(substituted)} substituted ones")
-    file_map = {_compact(source): substitute for source, substitute in replacements.items()}
+    file_map = {without_spaces(source): substitute for source, substitute in replacements.items()}
 
     records = []
     for index, (example, new) in enumerate(zip(original, substituted)):
@@ -171,8 +167,8 @@ def trace_substitutes(original: List[dict], substituted: List[dict], replacement
             source = _span_text(example, span)
             if span in aligned:
                 substitute, traced_by = aligned[span], BY_ALIGNMENT
-            elif _compact(source) in file_map:
-                substitute, traced_by = file_map[_compact(source)], BY_FILE
+            elif without_spaces(source) in file_map:
+                substitute, traced_by = file_map[without_spaces(source)], BY_FILE
             else:
                 raise ValueError(f"sentence {index}: span {span} {source!r} is neither aligned nor in the file")
             sentence_records.append({
@@ -181,9 +177,9 @@ def trace_substitutes(original: List[dict], substituted: List[dict], replacement
             })
 
         # the gold no substitute of the sentence explains
-        explained = {_compact(record["generated_text"]) for record in sentence_records}
+        explained = {without_spaces(record["generated_text"]) for record in sentence_records}
         for text in sorted({_span_text(new, (start, end)) for start, end, _ in new["ner"]}):
-            if _compact(text) not in explained:
+            if without_spaces(text) not in explained:
                 sentence_records.append({
                     "sentence_index": index, "start_index": None, "end_index": None, "label": None,
                     "original_text": "", "generated_text": text, "traced_by": UNTRACED,
@@ -199,7 +195,7 @@ def left_in_place_cause(original: dict, substituted: dict, span: Span, substitut
     A source stands when its text, whitespace ignored, still occurs in the
     substituted sentence. Its cause is the first that fits (D6): SPACING when its
     tokens joined by spaces do not occur in the original text, so the rebuild
-    never found it; EMPTY_REPLY when the substitute is blank; COPIED when the
+    never found it; EMPTY_REPLY when the substitute is blank; COPIED_OR_CONTAINED when the
     substitute copies, nearly copies or contains it; REPEATED when its text
     occurs more than once in the original; OTHER otherwise.
 
@@ -210,7 +206,7 @@ def left_in_place_cause(original: dict, substituted: dict, span: Span, substitut
         substitute: The substitute traced for the span.
     """
     source = _span_text(original, span)
-    if _compact(source) not in _compact(substituted["text"]):
+    if without_spaces(source) not in without_spaces(substituted["text"]):
         return None
 
     if source not in original["text"]:
@@ -218,7 +214,7 @@ def left_in_place_cause(original: dict, substituted: dict, span: Span, substitut
     if not substitute.strip():
         return EMPTY_REPLY
     if copy_class(source, substitute) != CLEAN:
-        return COPIED
-    if _compact(original["text"]).count(_compact(source)) > 1:
+        return COPIED_OR_CONTAINED
+    if without_spaces(original["text"]).count(without_spaces(source)) > 1:
         return REPEATED
     return OTHER

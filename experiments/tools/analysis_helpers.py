@@ -17,6 +17,7 @@ import yaml
 
 from src.utils.evaluate import load_sentences, score_sentences
 from src.utils.ner_evaluation import Scoring, count_ner_matches
+from src.utils.substitute_metrics import without_spaces  # noqa: F401 (shared with the scripts)
 
 
 # ======================================
@@ -49,11 +50,6 @@ def git_value(*args: str) -> str:
 def file_sha256(path: Path) -> str:
     """The SHA-256 digest of a file's bytes."""
     return hashlib.sha256(path.read_bytes()).hexdigest()
-
-
-def without_spaces(text: str) -> str:
-    """The text with all whitespace removed; gold texts are tokens joined by spaces, replacement texts are raw."""
-    return "".join(text.split())
 
 
 def record_branch(experiment_dir: Path) -> str:
@@ -247,6 +243,12 @@ def saved_predictions(dataset: str, label_filter: str, run_id: str):
     if len(sentences) != expected:
         raise ValueError(f"{path} holds {len(sentences)} sentences, its test set {expected}")
     return sentences
+
+
+def single_sentence_texts(source_gold: list) -> set:
+    """The source entity texts that occur in exactly one sentence, where a replacement file maps them exactly."""
+    sentences_per_text = Counter(text for gold in source_gold for text in {e["text"] for e in gold})
+    return {text for text, count in sentences_per_text.items() if count == 1}
 
 
 def fixed_exact_counts(sentences: list):

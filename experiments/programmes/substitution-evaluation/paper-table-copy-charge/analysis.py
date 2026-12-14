@@ -38,18 +38,19 @@ from analysis_helpers import (  # noqa: E402
     load_runs,
     load_test_set,
     saved_predictions,
+    single_sentence_texts,
     stored_scores,
     substituted_statistics_rows,
     without_spaces,
 )
 from create_assets import FULL_WIDTH, Claim, save_figure  # noqa: E402
-from datachart.charts import ForestChart  # noqa: E402
+from datachart.charts import DumbbellChart, ForestChart  # noqa: E402
 from table_rules import save_table  # noqa: E402
 from trace_substitutes import UNTRACED, left_in_place_cause, trace_substitutes  # noqa: E402
 
 from src.utils.ner_evaluation import (  # noqa: E402
     bootstrap_f1,
-    compute_metrics,
+    f1_from_counts,
     holm,
     paired_bootstrap,
     permutation_test,
@@ -72,6 +73,11 @@ FIXED_LABEL_FILTER = "none"
 # the fixed reference of H1 and the models left out of its family (D1)
 REFERENCE = "gemma3-12b"
 GEMMA3 = {"gemma3-4b", "gemma3-12b"}
+# the 18 models less the two Gemma3 ones; a smaller family leaves H1 inconclusive
+FAMILY_SIZE = 16
+
+# the run id of an original test set in the run map
+ORIGINAL = "original"
 
 # resampling settings (D1, D5); one seed draws the same sentences for every set
 RESAMPLES = 10000
@@ -87,14 +93,10 @@ STORED_TOLERANCE = 0.005 + 1e-9
 
 # the language whose gap Q2 reads (D5), and the three gaps it reports
 SLOVENE = "Slovene"
+SLOVENE_GAP = "Slovene gap"
 SUBSTITUTED_MEAN = "mean of the substituted sets"
 GAP_DIFFERENCE = "mean of the substituted sets minus original"
-Q2_READINGS = {"synthetic-pii/original", SUBSTITUTED_MEAN, GAP_DIFFERENCE}
-
-# figure groups and colours
-TOP_GROUP = "top group"
-BELOW_TOP = "below the top group"
-ORIGINAL_INK = "#4d4d4d"
+Q2_READINGS = {f"synthetic-pii/{ORIGINAL}", SUBSTITUTED_MEAN, GAP_DIFFERENCE}
 
 # the populations of Q3 (D6)
 STANDING = "every entity left in place"
@@ -107,10 +109,10 @@ NOT_IN_PLACE = "not left in place"
 # ======================================
 
 
-def load_set(run: dict) -> dict:
+def load_set_with_predictions(run: dict) -> dict:
     """A test set's examples, its saved predictions and, for a substituted set, its replacement file."""
     replacements = None
-    if run["id"] != "original":
+    if run["id"] != ORIGINAL:
         with open(REPO_DIR / run["replacements"], "r", encoding="utf8") as f:
             replacements = json.load(f)
     return {
@@ -119,14 +121,6 @@ def load_set(run: dict) -> dict:
         "sentences": saved_predictions(run["dataset"], FIXED_LABEL_FILTER, run["id"]),
         "replacements": replacements,
     }
-
-
-def source_spans(example: dict) -> list:
-    """The distinct gold spans of an original example, with the label each first carries."""
-    labels = {}
-    for start, end, label in example["ner"]:
-        labels.setdefault((start, end), label)
-    return list(labels.items())
 
 
 def span_text(example: dict, span: tuple) -> str:
@@ -138,18 +132,16 @@ def left_in_place(original: list, substituted: list, records: list) -> list:
     """Every source span whose text still stands in its substituted sentence, with its cause (M4).
 
     Returns:
-        One (sentence index, span, label, source text, cause) tuple per standing span.
+        One (sentence index, source text, cause) tuple per standing span.
     """
-    substitutes = {
-        (r["sentence_index"], r["start_index"], r["end_index"]): r["generated_text"]
-        for r in records if r["traced_by"] != UNTRACED
-    }
     standing = []
-    for index, (example, new) in enumerate(zip(original, substituted)):
-        for span, label in source_spans(example):
-            cause = left_in_place_cause(example, new, span, substitutes[(index, *span)])
-            if cause is not None:
-                standing.append((index, span, label, span_text(example, span), cause))
+    for r in records:
+        if r["traced_by"] == UNTRACED:
+            continue
+        index, span = r["sentence_index"], (r["start_index"], r["end_index"])
+        cause = left_in_place_cause(original[index], substituted[index], span, r["generated_text"])
+        if cause is not None:
+            standing.append((index, r["original_text"], cause))
     return standing
 
 
@@ -160,14 +152,19 @@ def left_in_place_counts(counts: np.ndarray, sentences: list, standing: list) ->
     there. Any other is one more false negative, and each prediction of its text,
     which matched no gold, is dropped from the false positives.
     """
-    adjusted = counts[:, :3].copy()
+    # group the standing texts by sentence
     texts = defaultdict(set)
-    for index, _, _, text, _ in standing:
+    for index, text, _ in standing:
         texts[index].add(without_spaces(text))
+
+    # count each one no gold entity holds as a miss
+    adjusted = counts[:, :3].copy()
     for index, standing_texts in texts.items():
         gold = {without_spaces(e["text"]) for e in sentences[index]["gold"]}
         missing = standing_texts - gold
-        adjusted[index, 1] -= sum(without_spaces(p["text"]) in missing for p in sentences[index]["pred"])
+        # false positives are distinct (text, label) pairs, so a repeat drops once
+        dropped = {(p["text"], p["label"]) for p in sentences[index]["pred"] if without_spaces(p["text"]) in missing}
+        adjusted[index, 1] -= len(dropped)
         adjusted[index, 2] += len(missing)
     return adjusted
 
@@ -201,6 +198,8 @@ def score_set(original: dict, substituted: dict) -> dict:
 
     # the source entities left in place
     standing = left_in_place(original["examples"], examples, records)
+    substitutes = {(r["sentence_index"], r["start_index"], r["end_index"]): r["generated_text"]
+                   for r in records if r["traced_by"] != UNTRACED}
 
     classes = Counter(copy_class(r["original_text"], r["generated_text"]) for r in records if r["traced_by"] != UNTRACED)
     return {
@@ -213,15 +212,13 @@ def score_set(original: dict, substituted: dict) -> dict:
         "untraced": sum(r["traced_by"] == UNTRACED for r in records),
         "classes": classes,
         "standing": standing,
-        "substitutes": {(r["sentence_index"], r["start_index"], r["end_index"]): r["generated_text"]
-                        for r in records if r["traced_by"] != UNTRACED},
+        "substitutes": substitutes,
     }
 
 
 def f1(counts: np.ndarray) -> float:
     """Exact F1 of per-sentence (tp, fp, fn) counts."""
-    tp, fp, fn = (int(c) for c in counts.sum(axis=0))
-    return compute_metrics(tp, fp, fn)[2]
+    return float(f1_from_counts(counts))
 
 
 # ======================================
@@ -312,7 +309,7 @@ def reference_rows(scores: dict) -> list:
 def h1_outcome(rows: list) -> str:
     """The H1 word: confirmed when Gemma3-12B leads all 16, refuted when any of them leads it (D1)."""
     family = [row for row in rows if row["in_family"] == "yes"]
-    if len(family) < 16:
+    if len(family) < FAMILY_SIZE:
         return "inconclusive"
     if any(row["difference"] < 0 and row["p_holm"] < SIGNIFICANCE_LEVEL for row in family):
         return "refuted"
@@ -328,10 +325,13 @@ def h1_outcome(rows: list) -> str:
 
 def language_draws(sentences: list) -> dict:
     """Sentence indices per language of Synthetic PII, and one shared resample of each (D5)."""
-    rng = np.random.default_rng(SEED)
+    # group the sentences by language
     indices = defaultdict(list)
     for i, s in enumerate(sentences):
         indices[s["language"]].append(i)
+
+    # draw each language's resamples from one generator
+    rng = np.random.default_rng(SEED)
     draws = {}
     for language in sorted(indices):
         index = np.array(indices[language])
@@ -339,17 +339,10 @@ def language_draws(sentences: list) -> dict:
     return draws
 
 
-def _f1_rows(sums: np.ndarray) -> np.ndarray:
-    """F1 of summed (tp, fp, fn) along the last axis."""
-    tp, fp, fn = np.moveaxis(sums, -1, 0)
-    denominator = 2 * tp + fp + fn
-    return np.divide(2 * tp, denominator, out=np.zeros(denominator.shape), where=denominator > 0)
-
-
 def language_f1(counts: np.ndarray, draws: dict) -> dict:
     """Per language: plain exact F1 on all its sentences and on each shared resample."""
     return {
-        language: (float(_f1_rows(counts[index].sum(axis=0))), _f1_rows(counts[resample].sum(axis=1)))
+        language: (f1(counts[index]), f1_from_counts(counts[resample]))
         for language, (index, resample) in draws.items()
     }
 
@@ -377,8 +370,8 @@ def language_rows(original: dict, scores: dict) -> list:
         and for that mean minus the original's, each with the F1 difference and its interval.
     """
     draws = language_draws(original["sentences"])
-    sets = {"original": fixed_exact_counts(original["sentences"]), **{i: s["plain"] for i, s in scores.items()}}
-    by_set = {run_id: language_f1(counts, draws) for run_id, counts in sets.items()}
+    counts_by_set = {ORIGINAL: fixed_exact_counts(original["sentences"]), **{i: s["plain"] for i, s in scores.items()}}
+    by_set = {run_id: language_f1(counts, draws) for run_id, counts in counts_by_set.items()}
 
     rows = []
     for run_id, by_language in by_set.items():
@@ -402,13 +395,13 @@ def language_rows(original: dict, scores: dict) -> list:
     # the slovene gap per set, on the mean, and the mean's minus the original's
     gaps = {run_id: slovene_gap(by_language) for run_id, by_language in by_set.items()}
     gaps[SUBSTITUTED_MEAN] = slovene_gap(mean_by_language)
-    original_gap = gaps["original"]
+    original_gap = gaps[ORIGINAL]
     mean_gap = gaps[SUBSTITUTED_MEAN]
     gaps[GAP_DIFFERENCE] = (mean_gap[0] - original_gap[0], mean_gap[1] - original_gap[1])
     for name, (value, resamples) in gaps.items():
         low, high = interval(resamples)
         test_set = f"synthetic-pii/{name}" if name in by_set else name
-        rows.append({"test_set": test_set, "language": "Slovene gap", "exact_f1": None,
+        rows.append({"test_set": test_set, "language": SLOVENE_GAP, "exact_f1": None,
                      "f1_difference": value, "ci_low": low, "ci_high": high})
     return rows
 
@@ -428,7 +421,7 @@ def unfound_single_sentence(original: dict, substituted: dict, substitutes: dict
     Returns:
         One cause per unfound entity, NOT_IN_PLACE when its text no longer stands.
     """
-    texts = Counter(text for s in original["sentences"] for text in {e["text"] for e in s["gold"]})
+    single_texts = single_sentence_texts([s["gold"] for s in original["sentences"]])
     file_map = {without_spaces(k): v for k, v in substituted["replacements"].items()}
 
     causes = []
@@ -440,21 +433,25 @@ def unfound_single_sentence(original: dict, substituted: dict, substitutes: dict
         for start, end, label in example["ner"]:
             spans.setdefault((span_text(example, (start, end)), label), (start, end))
         for (text, label), span in spans.items():
-            if texts[text] != 1 or without_spaces(text) not in file_map:
+            if text not in single_texts or without_spaces(text) not in file_map:
                 continue
             if (without_spaces(file_map[without_spaces(text)]), label) in pairs:
                 continue
-            cause = left_in_place_cause(example, new, span, substitutes.get((index, *span), ""))
+            cause = left_in_place_cause(example, new, span, substitutes[(index, *span)])
             causes.append(cause or NOT_IN_PLACE)
     return causes
 
 
-def cause_rows(dataset: str, original: dict, sets: dict, scores: dict) -> list:
+def cause_rows(dataset: str, original: dict, substituted_sets: dict, scores: dict) -> list:
     """Per cause and population: entities over the 18 models, pooled share, and the range over models (Q3)."""
+    # count each cause per model, in both populations
     per_model = {
         STANDING: {i: Counter(cause for *_, cause in s["standing"]) for i, s in scores.items()},
-        UNFOUND: {i: Counter(unfound_single_sentence(original, sets[i], s["substitutes"])) for i, s in scores.items()},
+        UNFOUND: {i: Counter(unfound_single_sentence(original, substituted_sets[i], s["substitutes"]))
+                  for i, s in scores.items()},
     }
+
+    # pool each cause over the models and keep its range
     rows = []
     for population, models in per_model.items():
         pooled = sum(models.values(), Counter())
@@ -528,7 +525,7 @@ def clause_reading_rows(h1: list, q1: dict, q2: list, q3: dict) -> list:
         {"clause": "Q2", "qualifier": f"Slovene gap, {row['test_set']}",
          "value": row["f1_difference"], "ci_low": row["ci_low"], "ci_high": row["ci_high"],
          "bar": None, "margin": None, "outcome": "answered"}
-        for row in q2 if row["language"] == "Slovene gap" and row["test_set"] in Q2_READINGS
+        for row in q2 if row["language"] == SLOVENE_GAP and row["test_set"] in Q2_READINGS
     )
     for dataset, q3_rows in q3.items():
         rows.extend(
@@ -586,12 +583,12 @@ def draw_reference_figure(rows: list) -> None:
     """Gemma3-12B's protected exact F1 lead over each other Synthetic PII set, with Holm p (H1)."""
     records = []
     for r in sorted(rows, key=lambda r: (r["in_family"] != "yes", r["difference"])):
-        interval = f"{r['difference']:.3f} [{r['ci_low']:.3f}, {r['ci_high']:.3f}]"
+        interval_text = f"{r['difference']:.3f} [{r['ci_low']:.3f}, {r['ci_high']:.3f}]"
         in_family = r["in_family"] == "yes"
         records.append({
             "label": r["model"], "estimate": r["difference"], "low": r["ci_low"], "high": r["ci_high"],
-            "group": "tested, 16 non-Gemma sets" if in_family else "Gemma3-4B, not tested",
-            "text": f"{interval}, p {r['p_holm']:.3f}" if in_family else interval,
+            "group": f"tested, {FAMILY_SIZE} non-Gemma sets" if in_family else "Gemma3-4B, not tested",
+            "text": f"{interval_text}, p {r['p_holm']:.3f}" if in_family else interval_text,
         })
 
     def build():
@@ -614,69 +611,80 @@ def draw_reference_figure(rows: list) -> None:
 
 
 def draw_drop_figure(rows: list) -> None:
-    """Each substituted set's drop from plain to protected exact F1, per dataset (Q1)."""
+    """Each substituted set's plain and protected exact F1, per dataset, rank changes highlighted (Q1)."""
     names = {"synthetic-pii": "Synthetic PII", "conll2003": "CoNLL-2003"}
-    panels = [
-        [
-            {
-                "label": r["test_set"].split("/")[1], "estimate": r["drop"], "low": r["drop_low"], "high": r["drop_high"],
-                "group": TOP_GROUP if r["gap_to_highest_high"] >= 0 else BELOW_TOP,
-                "text": f"{r['drop']:.3f}, {r['rank_plain']} to {r['rank_protected']}",
-                "emphasis": "highlight" if r["test_set"].endswith(f"/{REFERENCE}") else None,
-            }
-            for r in sorted(rows, key=lambda r: (r["gap_to_highest_high"] < 0, -r["drop"])) if r["dataset"] == dataset
-        ]
-        for dataset in DATASETS
-    ]
+    panels, bands = [], []
+    for dataset in DATASETS:
+        panel, top = [], 0
+        for r in sorted((r for r in rows if r["dataset"] == dataset), key=lambda r: -r["protected_f1"]):
+            moved = r["rank_plain"] != r["rank_protected"]
+            model = r["test_set"].split("/")[1]
+            panel.append({
+                "label": f"{model}, rank {r['rank_plain']} to {r['rank_protected']}" if moved else model,
+                "start": r["plain_f1"], "end": r["protected_f1"],
+                "emphasis": "highlight" if moved else None,
+            })
+            top += r["gap_to_highest_high"] >= 0
+        panels.append(panel)
+        bands.append([{"ymin": -0.5, "ymax": top - 0.5, "label": "top group"}])
 
     def build():
-        return ForestChart(
+        return DumbbellChart(
             data=panels,
             subplots=True,
             max_cols=2,
             sharex=True,
             subtitle=[names[dataset] for dataset in DATASETS],
-            title="Exact F1 lost to copies",
-            xlabel="plain minus protected exact F1",
-            ylabel="model",
-            xmin=0.0,
-            show_values=True,
-            values_title="Drop, rank",
+            title="Table 1 with copies charged",
+            xlabel="exact F1",
+            ylabel="model, rank change",
+            start_name="plain exact F1",
+            end_name="protected exact F1",
+            show_direction=True,
+            hspans=bands,
+            xmin=-0.03,
+            xmax=1.0,
             figsize=FULL_WIDTH,
         )
 
     save_figure(build, FIGURES_DIR / "protected-f1-by-test-set.svg",
-                claim=Claim("Q1", "drop from plain exact F1"), width="full-width")
+                claim=Claim("Q1", "protected exact F1"), width="full-width")
 
 
 def draw_language_figure(rows: list) -> None:
-    """Plain exact F1 per language on the original set and on the mean of the 18 substituted sets (Q2)."""
-    series = {"synthetic-pii/original": "original test set", SUBSTITUTED_MEAN: "mean of 18 substituted sets"}
-    original_f1 = {r["language"]: r["exact_f1"] for r in rows if r["test_set"] == "synthetic-pii/original" and r["exact_f1"] is not None}
-    data = [
-        [
-            {"label": r["language"], "estimate": r["exact_f1"], "low": r["ci_low"], "high": r["ci_high"]}
-            for r in sorted(rows, key=lambda r: -original_f1.get(r["language"], 0))
-            if r["test_set"] == test_set and r["language"] != "Slovene gap"
-        ]
-        for test_set in series
-    ]
+    """The Slovene gap on the original set, on each substituted set, their mean and the difference (Q2)."""
+    gaps = {r["test_set"]: r for r in rows if r["language"] == SLOVENE_GAP}
+    original = gaps.pop(f"synthetic-pii/{ORIGINAL}")
+    mean_row, change_row = gaps.pop(SUBSTITUTED_MEAN), gaps.pop(GAP_DIFFERENCE)
+
+    def record(r, label, group, emphasis=None):
+        return {"label": label, "estimate": r["f1_difference"], "low": r["ci_low"], "high": r["ci_high"],
+                "group": group, "emphasis": emphasis}
+
+    records = [record(original, "original", "original test set", "highlight")]
+    records += [record(r, name.split("/")[1], "each substituted set") for name, r in gaps.items()]
+    records += [record(mean_row, f"mean of {len(gaps)} sets", "mean of the substituted sets"),
+                record(change_row, f"mean of {len(gaps)} minus original", "change in the gap")]
+    pooled = {"plot_forest_marker": "D"}
 
     def build():
         return ForestChart(
-            data=data,
-            subtitle=list(series.values()),
-            # a neutral ink circle for the original, a coloured square for the substituted mean
-            style=[{"plot_forest_color": ORIGINAL_INK, "plot_forest_marker": "o"}, {"plot_forest_marker": "s"}],
-            title="Exact F1 by language",
-            xlabel="plain exact F1",
-            ylabel="language",
-            show_legend=True,
+            data=records,
+            title="Slovene gap by test set",
+            xlabel="Slovene minus mean of other six, exact F1",
+            ylabel="test set",
+            vlines=[{"x": 0}, {"x": original["f1_difference"], "label": "original set",
+                                "style": {"plot_vline_style": "dotted"}}],
+            group_style={"mean of the substituted sets": pooled, "change in the gap": pooled},
+            sort="ascending",
+            show_values=True,
+            values_title="Gap [95% CI]",
+            value_format="{x:.3f}",
             figsize=FULL_WIDTH,
         )
 
     save_figure(build, FIGURES_DIR / "f1-by-language.svg",
-                claim=Claim("Q2", "plain exact F1 per language"), width="full-width")
+                claim=Claim("Q2", "Slovene gap", threshold=0.0), width="full-width")
 
 
 # ======================================
@@ -686,11 +694,11 @@ def draw_language_figure(rows: list) -> None:
 
 def main():
     runs = load_runs()
-    sets = {(run["dataset"], run["id"]): load_set(run) for run in tqdm(runs, desc="load test sets")}
+    sets = {(run["dataset"], run["id"]): load_set_with_predictions(run) for run in tqdm(runs, desc="load test sets")}
 
     # describe the test sets, the saved predictions and the replacement files
     for dataset in DATASETS:
-        examples = load_test_set(dataset, "original")
+        examples = load_test_set(dataset, ORIGINAL)
         save_table(dataset_statistics_rows(examples, dataset), TABLES_DIR / f"dataset-{dataset}-statistics.csv")
         save_table(dataset_summary_rows(examples, dataset), TABLES_DIR / f"dataset-{dataset}-summary.csv")
         save_table(dataset_fields_rows(examples), TABLES_DIR / f"dataset-{dataset}-fields.csv")
@@ -703,17 +711,17 @@ def main():
     # score each substituted set with copies charged (M2)
     q1, q3, scores = {}, {}, {}
     for dataset in DATASETS:
-        original = sets[(dataset, "original")]
+        original = sets[(dataset, ORIGINAL)]
         scores[dataset] = {
             run_id: score_set(original, data)
             for (d, run_id), data in tqdm(sets.items(), desc=f"trace and charge {dataset}")
-            if d == dataset and run_id != "original"
+            if d == dataset and run_id != ORIGINAL
         }
         q1[dataset] = protected_rows(dataset, scores[dataset])
 
         # sort the entities left in place by cause (M4)
-        substituted = {run_id: data for (d, run_id), data in sets.items() if d == dataset}
-        q3[dataset] = cause_rows(dataset, original, substituted, scores[dataset])
+        dataset_sets = {run_id: data for (d, run_id), data in sets.items() if d == dataset}
+        q3[dataset] = cause_rows(dataset, original, dataset_sets, scores[dataset])
     save_table([row for rows in q1.values() for row in rows], TABLES_DIR / "protected-f1-by-test-set.csv")
     save_table([row for rows in q3.values() for row in rows], TABLES_DIR / "unreplaced-entities-by-cause.csv")
 
@@ -722,12 +730,12 @@ def main():
     save_table(h1, TABLES_DIR / "protected-f1-difference-by-model.csv")
 
     # score each language of synthetic pii (M3)
-    q2 = language_rows(sets[("synthetic-pii", "original")], scores["synthetic-pii"])
+    q2 = language_rows(sets[("synthetic-pii", ORIGINAL)], scores["synthetic-pii"])
     save_table(q2, TABLES_DIR / "f1-by-language.csv")
 
     # the standard tables
     save_table(clause_reading_rows(h1, q1, q2, q3), TABLES_DIR / "clause-readings.csv")
-    save_table(audit_rows(sets[("synthetic-pii", "original")]), TABLES_DIR / "audit-count-by-check.csv")
+    save_table(audit_rows(sets[("synthetic-pii", ORIGINAL)]), TABLES_DIR / "audit-count-by-check.csv")
 
     # the figures the findings rest on
     FIGURES_DIR.mkdir(exist_ok=True)

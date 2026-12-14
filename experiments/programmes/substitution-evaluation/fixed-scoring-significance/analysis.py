@@ -23,7 +23,6 @@ from pathlib import Path
 from statistics import mean
 
 import mlflow
-import yaml
 from datachart.charts import BoxPlot, ForestChart
 
 EXPERIMENTS = next(p for p in Path(__file__).resolve().parents if p.name == "experiments")
@@ -35,12 +34,12 @@ from analysis_helpers import (  # noqa: E402
     dataset_fields_rows,
     dataset_statistics_rows,
     dataset_summary_rows,
-    entity_chars,
     fixed_exact_counts,
     flat_scores,
     load_runs,
     load_test_set,
     saved_predictions,
+    single_sentence_texts,
     stored_scores,
     substituted_statistics_rows,
     without_spaces,
@@ -253,12 +252,6 @@ def scoring_fix_rows(runs: list, passing: set) -> list:
             })
 
     return sorted(rows, key=lambda row: -row["exact_f1_inflation"])
-
-
-def single_sentence_texts(source_gold: list) -> set:
-    """The source entity texts that occur in exactly one sentence, where a replacement file maps them exactly."""
-    sentences_per_text = Counter(text for gold in source_gold for text in {e["text"] for e in gold})
-    return {text for text, count in sentences_per_text.items() if count == 1}
 
 
 def split_lost_entities(
