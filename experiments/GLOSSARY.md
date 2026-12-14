@@ -77,9 +77,14 @@ term; never remove one a record still uses.
 - **Top-five substitute share**: the part of all substitutes taken by the five most frequent ones; a high share means a model falls back on a few fillers.
 - **Source-text share**: the part of source entities of four characters or more whose text, ignoring case and whitespace, still occurs in their rebuilt unit, whether left by the model or by a failed search.
 - **One-change reading**: the earlier experiment's comparison on Synthetic PII with its fine-tuned detector, changing only the copy charge, so a changed word is due to the charge alone.
-- **Plain exact F1**: exact F1 under the multilingual GLiNER with no copy charge, averaged over the five datasets; it separates the effect of the datasets from the effect of the charge.
+- **Plain exact F1**: exact F1 with no copy charge, the score the paper reports; set beside protected exact F1, it separates the effect of the charge from everything else.
+- **Slovene gap**: exact F1 on Slovene sentences minus the unweighted mean over the other six Synthetic PII languages; below zero means Slovene scores lower.
+- **Top group**: the sets whose protected exact F1 interval of difference to the dataset's highest set still includes zero.
 - **Pass line**: the line between a passing word, better or equivalent, and worse; a model crosses it when one score passes it and another reads it worse.
 - **Leave-one-dataset-out** (left-out dataset, cut): the comparison repeated five times, each time averaging over four datasets, to see whether one dataset decides a word.
+- **Left in place**: a source entity whose text, whitespace ignored, still stands in its substituted sentence, whether the model copied it or the rebuild never replaced it.
+- **Spacing mismatch**: a source entity whose tokens joined by spaces, such as "October 1 , 2023", do not occur in the sentence's text, so the rebuild never finds and replaces it.
+- **Traced substitute** (traced share): a substitute read from its own sentence by aligning the substituted sentence with the original; the traced share is the part of gold entities so explained.
 - **Lost entity** (lost as misses): a source entity missing from the rebuilt gold of its sentence; counted as a miss, it charges the model for substitutes the rebuild could not place.
 - **Regenerated reference**: Gemma3-12B generating its substitutes again on this experiment's generation path, three times, as the model every newer model is compared with.
 - **Tokenizer**: the part of a language model that splits text into the tokens it reads and writes; token counts here use each model's own tokenizer.

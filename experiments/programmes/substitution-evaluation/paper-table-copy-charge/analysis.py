@@ -91,6 +91,11 @@ SUBSTITUTED_MEAN = "mean of the substituted sets"
 GAP_DIFFERENCE = "mean of the substituted sets minus original"
 Q2_READINGS = {"synthetic-pii/original", SUBSTITUTED_MEAN, GAP_DIFFERENCE}
 
+# figure groups and colours
+TOP_GROUP = "top group"
+BELOW_TOP = "below the top group"
+ORIGINAL_INK = "#4d4d4d"
+
 # the populations of Q3 (D6)
 STANDING = "every entity left in place"
 UNFOUND = "unfound single-sentence entities"
@@ -587,14 +592,13 @@ def draw_reference_figure(rows: list) -> None:
             "label": r["model"], "estimate": r["difference"], "low": r["ci_low"], "high": r["ci_high"],
             "group": "tested, 16 non-Gemma sets" if in_family else "Gemma3-4B, not tested",
             "text": f"{interval}, p {r['p_holm']:.3f}" if in_family else interval,
-            "emphasis": None if in_family else "background",
         })
 
     def build():
         return ForestChart(
             data=records,
             title="Gemma3-12B lead, copies charged",
-            xlabel="Gemma3-12B minus model, protected exact F1",
+            xlabel="Gemma3-12B minus model, protected exact F1, Synthetic PII",
             ylabel="model",
             xmin=-0.05,
             # clip the axis so the small gaps stay readable; the value column keeps the rest
@@ -616,9 +620,11 @@ def draw_drop_figure(rows: list) -> None:
         [
             {
                 "label": r["test_set"].split("/")[1], "estimate": r["drop"], "low": r["drop_low"], "high": r["drop_high"],
-                "text": f"{r['drop']:.3f}, rank {r['rank_plain']} to {r['rank_protected']}",
+                "group": TOP_GROUP if r["gap_to_highest_high"] >= 0 else BELOW_TOP,
+                "text": f"{r['drop']:.3f}, {r['rank_plain']} to {r['rank_protected']}",
+                "emphasis": "highlight" if r["test_set"].endswith(f"/{REFERENCE}") else None,
             }
-            for r in sorted(rows, key=lambda r: -r["drop"]) if r["dataset"] == dataset
+            for r in sorted(rows, key=lambda r: (r["gap_to_highest_high"] < 0, -r["drop"])) if r["dataset"] == dataset
         ]
         for dataset in DATASETS
     ]
@@ -628,13 +634,14 @@ def draw_drop_figure(rows: list) -> None:
             data=panels,
             subplots=True,
             max_cols=2,
+            sharex=True,
             subtitle=[names[dataset] for dataset in DATASETS],
             title="Exact F1 lost to copies",
             xlabel="plain minus protected exact F1",
             ylabel="model",
             xmin=0.0,
             show_values=True,
-            values_title="Drop, rank plain to protected",
+            values_title="Drop, rank",
             figsize=FULL_WIDTH,
         )
 
@@ -645,10 +652,11 @@ def draw_drop_figure(rows: list) -> None:
 def draw_language_figure(rows: list) -> None:
     """Plain exact F1 per language on the original set and on the mean of the 18 substituted sets (Q2)."""
     series = {"synthetic-pii/original": "original test set", SUBSTITUTED_MEAN: "mean of 18 substituted sets"}
+    original_f1 = {r["language"]: r["exact_f1"] for r in rows if r["test_set"] == "synthetic-pii/original" and r["exact_f1"] is not None}
     data = [
         [
             {"label": r["language"], "estimate": r["exact_f1"], "low": r["ci_low"], "high": r["ci_high"]}
-            for r in sorted(rows, key=lambda r: r["language"])
+            for r in sorted(rows, key=lambda r: -original_f1.get(r["language"], 0))
             if r["test_set"] == test_set and r["language"] != "Slovene gap"
         ]
         for test_set in series
@@ -658,6 +666,8 @@ def draw_language_figure(rows: list) -> None:
         return ForestChart(
             data=data,
             subtitle=list(series.values()),
+            # a neutral ink circle for the original, a coloured square for the substituted mean
+            style=[{"plot_forest_color": ORIGINAL_INK, "plot_forest_marker": "o"}, {"plot_forest_marker": "s"}],
             title="Exact F1 by language",
             xlabel="plain exact F1",
             ylabel="language",

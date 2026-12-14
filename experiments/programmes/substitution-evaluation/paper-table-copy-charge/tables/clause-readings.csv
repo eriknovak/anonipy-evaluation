@@ -1,0 +1,74 @@
+clause,qualifier,value,ci_low,ci_high,bar,margin,outcome
+H1,"Gemma3-12B minus llama3-8b, protected exact F1, Synthetic PII",0.01884790610765308,0.0046029856224242115,0.03265608475873068,0.0,,confirmed
+H1,"Gemma3-12B minus qwen2.5-14b, protected exact F1, Synthetic PII",0.020178414691026214,0.0064125590592450515,0.03423196785854949,0.0,,confirmed
+H1,"Gemma3-12B minus llama3.3-70b, protected exact F1, Synthetic PII",0.029668381337259686,0.015369143426535264,0.043841572404182724,0.0,,confirmed
+H1,"Gemma3-12B minus qwen2.5-7b, protected exact F1, Synthetic PII",0.035804827257784444,0.021722244007528486,0.04987374716985361,0.0,,confirmed
+H1,"Gemma3-12B minus olmo2-7b, protected exact F1, Synthetic PII",0.050714270433092956,0.036410170748404795,0.06520753044250942,0.0,,confirmed
+H1,"Gemma3-12B minus llama3.1-8b, protected exact F1, Synthetic PII",0.0626375801519079,0.048316638105153874,0.07666106262329589,0.0,,confirmed
+H1,"Gemma3-12B minus llama3.2-3b, protected exact F1, Synthetic PII",0.08464808735753748,0.0691024709614178,0.10077282889173694,0.0,,confirmed
+H1,"Gemma3-12B minus dolphin3-8b, protected exact F1, Synthetic PII",0.12063511809255179,0.10284556261569833,0.1386072965772158,0.0,,confirmed
+H1,"Gemma3-12B minus deepseek-r1-8b, protected exact F1, Synthetic PII",0.21974602137630628,0.1997256536808199,0.2391070808602853,0.0,,confirmed
+H1,"Gemma3-12B minus mistral-openorca-7b, protected exact F1, Synthetic PII",0.22021646576786158,0.20052466399601734,0.23996930204898137,0.0,,confirmed
+H1,"Gemma3-12B minus llama3.2-1b, protected exact F1, Synthetic PII",0.23657944523806151,0.2166890278980642,0.25655973206957927,0.0,,confirmed
+H1,"Gemma3-12B minus phi4-14b, protected exact F1, Synthetic PII",0.24518405627501472,0.2244035792001021,0.2654836172259571,0.0,,confirmed
+H1,"Gemma3-12B minus smollm2-1.7b, protected exact F1, Synthetic PII",0.48548878389167066,0.46525781977655634,0.5064205423600489,0.0,,confirmed
+H1,"Gemma3-12B minus mistral-7b, protected exact F1, Synthetic PII",0.5171338620767557,0.49552401042985017,0.5385432943095978,0.0,,confirmed
+H1,"Gemma3-12B minus smollm2-360m, protected exact F1, Synthetic PII",0.67863552622126,0.662049292458378,0.695265232109788,0.0,,confirmed
+H1,"Gemma3-12B minus smollm2-135m, protected exact F1, Synthetic PII",0.793346119117678,0.7787239910231616,0.8079964697039522,0.0,,confirmed
+Q1,"synthetic-pii/gemma3-12b, protected exact F1",0.8010659978052986,0.7868060234797837,0.8154687167566712,,,answered
+Q1,"synthetic-pii/gemma3-4b, protected exact F1",0.7991183879093199,0.7846417630233117,0.8131036767017942,,,answered
+Q1,"synthetic-pii/llama3-8b, protected exact F1",0.7822180916976456,0.7674786671799475,0.7971876096918877,,,answered
+Q1,"synthetic-pii/qwen2.5-14b, protected exact F1",0.7808875831142724,0.7659764072786506,0.7956652443823169,,,answered
+Q1,"synthetic-pii/llama3.3-70b, protected exact F1",0.771397616468039,0.7565001380906166,0.7868903885708645,,,answered
+Q1,"synthetic-pii/qwen2.5-7b, protected exact F1",0.7652611705475142,0.7501559286090902,0.7803294532005947,,,answered
+Q1,"synthetic-pii/olmo2-7b, protected exact F1",0.7503517273722057,0.7354258664513706,0.765068996649193,,,answered
+Q1,"synthetic-pii/llama3.1-8b, protected exact F1",0.7384284176533907,0.7234882754228413,0.7541656009099211,,,answered
+Q1,"synthetic-pii/llama3.2-3b, protected exact F1",0.7164179104477612,0.7000922443549866,0.7328554344048824,,,answered
+Q1,"synthetic-pii/dolphin3-8b, protected exact F1",0.6804308797127468,0.6633370296402569,0.6979908900907627,,,answered
+Q1,"synthetic-pii/deepseek-r1-8b, protected exact F1",0.5813199764289924,0.5620384037516787,0.6012165335837373,,,answered
+Q1,"synthetic-pii/mistral-openorca-7b, protected exact F1",0.580849532037437,0.5623720052931691,0.5999119959229767,,,answered
+Q1,"synthetic-pii/llama3.2-1b, protected exact F1",0.5644865525672371,0.5455357012892449,0.5838492944469422,,,answered
+Q1,"synthetic-pii/phi4-14b, protected exact F1",0.5558819415302839,0.5353824053301282,0.5764708795645044,,,answered
+Q1,"synthetic-pii/smollm2-1.7b, protected exact F1",0.315577213913628,0.29761889646666184,0.33316539739582307,,,answered
+Q1,"synthetic-pii/mistral-7b, protected exact F1",0.2839321357285429,0.2667814688253905,0.3015377885702312,,,answered
+Q1,"synthetic-pii/smollm2-360m, protected exact F1",0.12243047158403869,0.11116213240301022,0.13384310899095253,,,answered
+Q1,"synthetic-pii/smollm2-135m, protected exact F1",0.007719878687620623,0.004920049200492005,0.010765013342846613,,,answered
+Q1,"conll2003/qwen2.5-14b, protected exact F1",0.9298039569970187,0.9224510424901536,0.9370490903944374,,,answered
+Q1,"conll2003/llama3.3-70b, protected exact F1",0.9277217015140591,0.920307393058804,0.9349095281297339,,,answered
+Q1,"conll2003/qwen2.5-7b, protected exact F1",0.9256963079485518,0.9180296840494427,0.9331257012924034,,,answered
+Q1,"conll2003/gemma3-12b, protected exact F1",0.9232914923291492,0.9158310494821015,0.9305841247986271,,,answered
+Q1,"conll2003/gemma3-4b, protected exact F1",0.922991381706978,0.9154707897416906,0.9303410540242995,,,answered
+Q1,"conll2003/llama3-8b, protected exact F1",0.9074952986478015,0.8988661409224121,0.9159223473690513,,,answered
+Q1,"conll2003/llama3.2-3b, protected exact F1",0.8948121645796064,0.8856326895727826,0.9036090898514199,,,answered
+Q1,"conll2003/llama3.1-8b, protected exact F1",0.8872300719808052,0.87751167018424,0.8967036809344502,,,answered
+Q1,"conll2003/olmo2-7b, protected exact F1",0.8701935944330449,0.8606092092308504,0.8800141995030174,,,answered
+Q1,"conll2003/dolphin3-8b, protected exact F1",0.7712642691614454,0.7573238927477952,0.7849121479719435,,,answered
+Q1,"conll2003/deepseek-r1-8b, protected exact F1",0.748282967032967,0.7340358418068702,0.7622659858935371,,,answered
+Q1,"conll2003/llama3.2-1b, protected exact F1",0.689845569838668,0.6761254076054545,0.7032607305975638,,,answered
+Q1,"conll2003/mistral-openorca-7b, protected exact F1",0.6428214107053527,0.6289657760261114,0.6571409669593228,,,answered
+Q1,"conll2003/phi4-14b, protected exact F1",0.6191994897145591,0.5954372017271269,0.6421438443071209,,,answered
+Q1,"conll2003/mistral-7b, protected exact F1",0.5487699441955514,0.5334070391468633,0.5638937083778707,,,answered
+Q1,"conll2003/smollm2-1.7b, protected exact F1",0.3343813574995376,0.3214106842455627,0.34747303570953625,,,answered
+Q1,"conll2003/smollm2-360m, protected exact F1",0.12054507337526206,0.1117957498544434,0.12963152696002478,,,answered
+Q1,"conll2003/smollm2-135m, protected exact F1",0.00044072278536800354,0.0,0.0010213032925589789,,,answered
+Q2,"Slovene gap, synthetic-pii/original",-0.05444631875333561,-0.10056017666938268,-0.007987506086321658,,,answered
+Q2,"Slovene gap, mean of the substituted sets",-0.06524781272924973,-0.09209185230029089,-0.037901261581328775,,,answered
+Q2,"Slovene gap, mean of the substituted sets minus original",-0.010801493975914123,-0.04614646472947287,0.025017143987859758,,,answered
+Q3,"synthetic-pii, every entity left in place, copied or contained",0.571514377956303,,,,,answered
+Q3,"synthetic-pii, every entity left in place, spacing mismatch",0.3811096929198889,,,,,answered
+Q3,"synthetic-pii, every entity left in place, other",0.026053006982506195,,,,,answered
+Q3,"synthetic-pii, every entity left in place, repeated in sentence",0.0213229221413019,,,,,answered
+Q3,"synthetic-pii, unfound single-sentence entities, spacing mismatch",0.8786733837111671,,,,,answered
+Q3,"synthetic-pii, unfound single-sentence entities, not left in place",0.08648194794290512,,,,,answered
+Q3,"synthetic-pii, unfound single-sentence entities, copied or contained",0.025608732157850547,,,,,answered
+Q3,"synthetic-pii, unfound single-sentence entities, repeated in sentence",0.00818639798488665,,,,,answered
+Q3,"synthetic-pii, unfound single-sentence entities, other",0.0010495382031905961,,,,,answered
+Q3,"conll2003, every entity left in place, copied or contained",0.9197878909920795,,,,,answered
+Q3,"conll2003, every entity left in place, other",0.053161498187676196,,,,,answered
+Q3,"conll2003, every entity left in place, spacing mismatch",0.01449859041482078,,,,,answered
+Q3,"conll2003, every entity left in place, repeated in sentence",0.012552020405423546,,,,,answered
+Q3,"conll2003, unfound single-sentence entities, not left in place",0.4014336917562724,,,,,answered
+Q3,"conll2003, unfound single-sentence entities, spacing mismatch",0.3655913978494624,,,,,answered
+Q3,"conll2003, unfound single-sentence entities, copied or contained",0.21863799283154123,,,,,answered
+Q3,"conll2003, unfound single-sentence entities, other",0.010752688172043012,,,,,answered
+Q3,"conll2003, unfound single-sentence entities, repeated in sentence",0.0035842293906810036,,,,,answered

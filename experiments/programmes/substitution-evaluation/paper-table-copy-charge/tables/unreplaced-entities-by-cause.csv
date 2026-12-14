@@ -1,0 +1,19 @@
+cause,dataset,population,entities,share,min_entities,max_entities,min_share,max_share
+copied or contained,synthetic-pii,every entity left in place,7612,0.571514377956303,36,2133,0.10557184750733138,0.8593875906526994
+spacing mismatch,synthetic-pii,every entity left in place,5076,0.3811096929198889,282,282,0.11361804995970991,0.8367952522255193
+other,synthetic-pii,every entity left in place,347,0.026053006982506195,4,46,0.009732360097323601,0.06746987951807229
+repeated in sentence,synthetic-pii,every entity left in place,284,0.0213229221413019,7,30,0.008460918614020952,0.043701799485861184
+spacing mismatch,synthetic-pii,unfound single-sentence entities,4186,0.8786733837111671,175,241,0.7953020134228188,0.9163498098859315
+not left in place,synthetic-pii,unfound single-sentence entities,412,0.08648194794290512,8,53,0.041025641025641026,0.17725752508361203
+copied or contained,synthetic-pii,unfound single-sentence entities,122,0.025608732157850547,0,30,0.0,0.10067114093959731
+repeated in sentence,synthetic-pii,unfound single-sentence entities,39,0.00818639798488665,0,4,0.0,0.014336917562724014
+other,synthetic-pii,unfound single-sentence entities,5,0.0010495382031905961,0,1,0.0,0.003787878787878788
+copied or contained,conll2003,every entity left in place,13703,0.9197878909920795,4,4568,0.21052631578947367,0.9658721560130011
+other,conll2003,every entity left in place,792,0.053161498187676196,2,140,0.023564463705308777,0.2903225806451613
+spacing mismatch,conll2003,every entity left in place,216,0.01449859041482078,12,12,0.002532714225411566,0.631578947368421
+repeated in sentence,conll2003,every entity left in place,187,0.012552020405423546,1,31,0.003799071338117349,0.09574468085106383
+not left in place,conll2003,unfound single-sentence entities,112,0.4014336917562724,0,16,0.0,0.7222222222222222
+spacing mismatch,conll2003,unfound single-sentence entities,102,0.3655913978494624,4,6,0.15,1.0
+copied or contained,conll2003,unfound single-sentence entities,61,0.21863799283154123,0,26,0.0,0.65
+other,conll2003,unfound single-sentence entities,3,0.010752688172043012,0,2,0.0,0.06666666666666667
+repeated in sentence,conll2003,unfound single-sentence entities,1,0.0035842293906810036,0,1,0.0,0.041666666666666664
