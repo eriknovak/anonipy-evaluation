@@ -8,7 +8,7 @@ base_commit: 1f0da61
 status: concluded
 kind:
 ticket:
-pr:
+pr: https://github.com/eriknovak/anonipy-evaluation/pull/4
 mlflow:
 builds_on: [fixed-scoring-significance, substitute-quality-metrics]
 varies: []
