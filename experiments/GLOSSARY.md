@@ -47,7 +47,9 @@ term; never remove one a record still uses.
 - **GLiNER**: a named-entity recognition model that finds spans of whatever entity labels its prompt names; the records score fine-tuned GLiNER checkpoints on each test set.
 - **Substituted test set**: a copy of a test set in which a language model replaced each named entity with a made-up one; its gold entities are rebuilt by searching each sentence for the substitutes.
 - **Replacement file**: the map from each source entity text to the one substitute a language model gave it, saved per model and dataset.
-- **Failed search**: a source entity whose substitute is not found in the substituted sentence, so it drops out of the rebuilt gold; often the source text was never replaced at all.
+- **Failed search** (unfound entity): a source entity whose substitute is not found in the substituted sentence, so it drops out of the rebuilt gold; often the source text was never replaced at all.
+- **Single-sentence entity**: a source entity whose text occurs in one sentence of the test set only, so the replacement file, which keeps one substitute per text, holds its own substitute.
+- **Rebuild** (the paper's rebuild): the step that made each substituted test set: it replaced each source entity's tokens, joined by spaces, at their first occurrence with the model's substitute, then searched the new sentence for each substitute to write the new gold.
 - **Merged entity**: two source entities that received the same substitute, so the rebuilt gold holds one entity where the source held two.
 - **Fixed scoring**: fixed-scoring-significance's corrected exact matching, which counts nothing for a sentence with no gold and no predicted entity, where the paper's code counted a full hit.
 - **Seeded run** (generation): one complete pass of a model over a test set, giving every entity a substitute, started from one run seed.
@@ -84,7 +86,7 @@ term; never remove one a record still uses.
 - **Leave-one-dataset-out** (left-out dataset, cut): the comparison repeated five times, each time averaging over four datasets, to see whether one dataset decides a word.
 - **Left in place**: a source entity whose text, whitespace ignored, still stands in its substituted sentence, whether the model copied it or the rebuild never replaced it.
 - **Spacing mismatch**: a source entity whose tokens joined by spaces, such as "October 1 , 2023", do not occur in the sentence's text, so the rebuild never finds and replaces it.
-- **Traced substitute** (traced share): a substitute read from its own sentence by aligning the substituted sentence with the original; the traced share is the part of gold entities so explained.
+- **Traced substitute** (traced share): a substitute read from its own sentence by aligning the substituted sentence with the original, or from the replacement file where alignment cannot place it; the traced share is the part of gold entities so explained.
 - **Lost entity** (lost as misses): a source entity missing from the rebuilt gold of its sentence; counted as a miss, it charges the model for substitutes the rebuild could not place.
 - **Regenerated reference**: Gemma3-12B generating its substitutes again on this experiment's generation path, three times, as the model every newer model is compared with.
 - **Tokenizer**: the part of a language model that splits text into the tokens it reads and writes; token counts here use each model's own tokenizer.
