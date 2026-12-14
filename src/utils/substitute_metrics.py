@@ -1,6 +1,7 @@
-"""Protected exact F1 and the near-copy test of the substitute-quality-metrics experiment.
+"""Protected exact F1 and the near-copy test of a substitute against its source entity.
 
-A substitute is a near-copy of its source entity ([D2] of the record) when,
+A substitute is a near-copy of its source entity ([D2] of the
+substitute-quality-metrics record) when,
 ignoring case and whitespace runs, it equals its source, has an edit
 similarity of NEAR_COPY_SIMILARITY or more to it, or contains or sits inside
 it with the shorter text MIN_CONTAINED_CHARS characters or longer. A source
@@ -25,7 +26,7 @@ Public functions:
     source_text_share(rebuilt, substitutes)  the share of source entities still in their rebuilt unit
 
 Example:
-    from substitute_metrics import protected_scores
+    from src.utils.substitute_metrics import protected_scores
     scores = protected_scores(rebuilt, predictions, substitutes)
 """
 

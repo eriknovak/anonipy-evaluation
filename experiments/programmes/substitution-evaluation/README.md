@@ -27,9 +27,9 @@ The paper scores how plausibly locally run language models replace named entitie
 
 ## Threads
 
-- **Model ranking**: which models substitute entities most plausibly, and which differences between them are real — [fixed-scoring-significance:H1], [fixed-scoring-significance:Q1], [new-models-substitution:C1], [new-models-substitution:C2], [new-models-substitution:C3], [new-models-substitution:C4], [new-models-substitution:C5], [new-models-substitution:C6], [new-models-substitution:C7], [new-models-substitution:Q2], [substitute-quality-metrics:C1], [substitute-quality-metrics:C2], [substitute-quality-metrics:C3], [substitute-quality-metrics:C4], [substitute-quality-metrics:C5], [substitute-quality-metrics:C6]
+- **Model ranking**: which models substitute entities most plausibly, and which differences between them are real — [fixed-scoring-significance:H1], [fixed-scoring-significance:Q1], [new-models-substitution:C1], [new-models-substitution:C2], [new-models-substitution:C3], [new-models-substitution:C4], [new-models-substitution:C5], [new-models-substitution:C6], [new-models-substitution:C7], [new-models-substitution:Q2], [substitute-quality-metrics:C1], [substitute-quality-metrics:C2], [substitute-quality-metrics:C3], [substitute-quality-metrics:C4], [substitute-quality-metrics:C5], [substitute-quality-metrics:C6], [paper-table-copy-charge:H1], [paper-table-copy-charge:Q1]
   - **Standing**: in part, [fixed-scoring-significance:F1], [fixed-scoring-significance:F2], [substitute-quality-metrics:F1], [substitute-quality-metrics:F3]
-- **Evaluation validity**: how much the scoring and the language of the text move the scores — [fixed-scoring-significance:Q2], [fixed-scoring-significance:Q3], [fixed-scoring-significance:Q4], [new-models-substitution:Q1], [substitute-quality-metrics:H1], [substitute-quality-metrics:Q1], [substitute-quality-metrics:Q2]
+- **Evaluation validity**: how much the scoring and the language of the text move the scores — [fixed-scoring-significance:Q2], [fixed-scoring-significance:Q3], [fixed-scoring-significance:Q4], [new-models-substitution:Q1], [substitute-quality-metrics:H1], [substitute-quality-metrics:Q1], [substitute-quality-metrics:Q2], [paper-table-copy-charge:Q2], [paper-table-copy-charge:Q3]
   - **Standing**: in part, [fixed-scoring-significance:F4], [fixed-scoring-significance:F5], [fixed-scoring-significance:F6], [new-models-substitution:F3], [substitute-quality-metrics:F2], [substitute-quality-metrics:F7]
 
 ## Open
@@ -37,5 +37,5 @@ The paper scores how plausibly locally run language models replace named entitie
 - Do the passing newer models and Gemma3-4B keep their speed order at the batch sizes the library runs? — not yet planned
 - Why does the regenerated Gemma3-12B score below the paper's set on CoNLL-2003? — not yet planned
 - Does resampling by source entity keep the 0.02 F1 leads separated? — not yet planned
-- What does GLiNER score per language on the original Synthetic PII set? — not yet planned
+- What does GLiNER score per language on the original Synthetic PII set? — answered by paper-table-copy-charge
 - Does a second detector, or a human or model judgment of how natural a substitute reads, keep Gemma3-12B ahead? — not yet planned

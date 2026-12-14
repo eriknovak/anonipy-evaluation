@@ -31,22 +31,27 @@ TOOLS = EXPERIMENTS / "tools"
 sys.path.insert(0, str(TOOLS if (TOOLS / "create_assets.py").is_file() else EXPERIMENTS))
 
 from analysis_helpers import (  # noqa: E402
+    PAPER_COLUMNS,
     dataset_fields_rows,
     dataset_statistics_rows,
     dataset_summary_rows,
     entity_chars,
+    fixed_exact_counts,
+    flat_scores,
+    load_runs,
+    load_test_set,
+    saved_predictions,
+    stored_scores,
+    substituted_statistics_rows,
     without_spaces,
 )
 from create_assets import FULL_WIDTH, ONE_COLUMN, Claim, save_figure  # noqa: E402
 from table_rules import check_table  # noqa: E402
 
-from src.utils.evaluate import load_sentences, score_sentences  # noqa: E402
 from src.utils.ner_evaluation import (  # noqa: E402
-    Scoring,
     bootstrap_f1,
     compute_metrics,
     count_lost_entities,
-    count_ner_matches,
     holm,
     paired_bootstrap,
     permutation_test,
@@ -60,17 +65,11 @@ from src.utils.ner_evaluation import (  # noqa: E402
 
 EXPERIMENT_DIR = Path(__file__).resolve().parent
 REPO_DIR = EXPERIMENT_DIR.parents[3]
-RUNS_CONFIG = EXPERIMENT_DIR / "configs" / "runs.yaml"
 TABLES_DIR = EXPERIMENT_DIR / "tables"
 FIGURES_DIR = EXPERIMENT_DIR / "figures"
 MLFLOW_EXPERIMENT = "anonipy-evaluation/fixed-scoring-significance"
 # tables the pre-registered clauses name, kept under those names though they break the naming rule
 PREREGISTERED_TABLES = {"pair-list", "scoring-fix-delta", "f1-with-dropped-entities", "pairwise-tests"}
-DATA_DIR = REPO_DIR / "data" / "experiments" / "fixed-scoring-significance"
-# one folder per run tier, so the analysis never reads a scratch run
-PREDICTIONS_DIR = DATA_DIR / "predictions"
-# the first author's test sets, as <dataset>-test-sets/<id>.json
-RAW_DIR = DATA_DIR / "raw"
 DATASETS = ["synthetic-pii", "conll2003"]
 
 # the fixed scores keep every gold label on both datasets (D7)
@@ -88,8 +87,6 @@ PERMUTATIONS = 10000
 SEED = 0
 SIGNIFICANCE_LEVEL = 0.05
 
-# the order of the paper's values in configs/runs.yaml
-PAPER_COLUMNS = ["exact_p", "exact_r", "exact_f1", "relaxed_p", "relaxed_r", "relaxed_f1"]
 # the paper rounds to two decimals
 PAPER_TOLERANCE = 0.005 + 1e-9
 
@@ -97,59 +94,6 @@ PAPER_TOLERANCE = 0.005 + 1e-9
 # ======================================
 # Run map
 # ======================================
-
-
-def load_runs() -> list:
-    """Load the run map, one dictionary per dataset and paper row.
-
-    Returns:
-        The rows, each with its "dataset", "evaluator" and "label_filters" added
-        and its paper values keyed by `PAPER_COLUMNS`.
-    """
-    with open(RUNS_CONFIG, "r", encoding="utf8") as f:
-        config = yaml.safe_load(f)
-
-    runs = []
-    for dataset, spec in config["datasets"].items():
-        for row in spec["rows"]:
-            runs.append({
-                **row,
-                "dataset": dataset,
-                "evaluator": spec["evaluator"],
-                "label_filters": spec["label_filters"],
-                "paper": dict(zip(PAPER_COLUMNS, row["paper"])),
-            })
-
-    return runs
-
-
-def flatten_scores(scores: dict) -> dict:
-    """Nested {"exact": {"p": ...}, "relaxed": {...}} scores, keyed by `PAPER_COLUMNS`."""
-    return {f"{m}_{q}": scores[m][q] for m in ["exact", "relaxed"] for q in ["p", "r", "f1"]}
-
-
-def stored_scores(run: dict) -> dict:
-    """Read a run's stored aggregate scores, keyed by `PAPER_COLUMNS`.
-
-    Args:
-        run: A row of the run map.
-
-    Returns:
-        The stored exact and relaxed precision, recall and F1.
-
-    Raises:
-        KeyError: If the stored file holds no entry for the run.
-    """
-    stored = run["stored"]
-    with open(REPO_DIR / stored["file"], "r", encoding="utf8") as f:
-        entries = json.load(f)
-
-    entries = entries if isinstance(entries, list) else [entries]
-    matches = [e for e in entries if e.get(stored["key"]) == stored["value"]]
-    if len(matches) != 1:
-        raise KeyError(f"{stored['file']} holds {len(matches)} entries with {stored['key']}={stored['value']!r}")
-
-    return flatten_scores(matches[0])
 
 
 def run_map_mismatches(runs: list) -> list:
@@ -206,35 +150,6 @@ def pair_list_rows(runs: list) -> list:
 
 
 # ======================================
-# Dataset statistics
-# ======================================
-
-
-def load_test_set(dataset: str, run_id: str) -> list:
-    """Load one of the first author's test sets."""
-    with open(RAW_DIR / f"{dataset}-test-sets" / f"{run_id}.json", "r", encoding="utf8") as f:
-        return json.load(f)
-
-
-def substituted_statistics_rows(runs: list) -> list:
-    """Per substituted test set: its sentences, gold entities and mean entity length."""
-    rows = []
-    for run in runs:
-        if run["id"] == "original":
-            continue
-        examples = load_test_set(run["dataset"], run["id"])
-        spans = [(e, s) for e in examples for s in e["ner"]]
-        rows.append({
-            "test_set": f"{run['dataset']}/{run['id']}",
-            "dataset": run["dataset"],
-            "sentences": len(examples),
-            "gold_entities": len(spans),
-            "mean_entity_chars": sum(entity_chars(e, s) for e, s in spans) / len(spans) if spans else None,
-        })
-    return sorted(rows, key=lambda row: (row["dataset"], -row["gold_entities"]))
-
-
-# ======================================
 # Saved predictions
 # ======================================
 
@@ -263,41 +178,6 @@ def tracked_run_ids() -> dict:
         (row["params.dataset"], row["params.id"], row["params.label_filter"]): row["run_id"]
         for _, row in children.iterrows()
     }
-
-
-def predictions_path(dataset: str, label_filter: str, run_id: str, tier: str = "tracked") -> Path:
-    """The file holding one test set's saved predictions under one label filter, per run tier."""
-    return PREDICTIONS_DIR / tier / dataset / label_filter / f"{run_id}.jsonl"
-
-
-@lru_cache(maxsize=None)
-def saved_predictions(dataset: str, label_filter: str, run_id: str):
-    """A tracked run's sentence records for one test set.
-
-    Raises:
-        FileNotFoundError: If the tracked predictions file is missing.
-        ValueError: If the file holds fewer or more sentences than the test set.
-    """
-    path = predictions_path(dataset, label_filter, run_id)
-    if not path.exists():
-        raise FileNotFoundError(f"tracked predictions missing: {path.relative_to(REPO_DIR)}")
-
-    # a truncated file comes from a stopped run
-    sentences = load_sentences(path)
-    expected = len(load_test_set(dataset, run_id))
-    if len(sentences) != expected:
-        raise ValueError(f"{path} holds {len(sentences)} sentences, its test set {expected}")
-    return sentences
-
-
-def fixed_exact_counts(sentences: list):
-    """Per-sentence exact (tp, fp, fn) under the fixed scoring, shape (sentences, 3)."""
-    return count_ner_matches([s["gold"] for s in sentences], [s["pred"] for s in sentences], "exact", "fixed-scoring")
-
-
-def flat_scores(sentences: list, scoring: Scoring) -> dict:
-    """Exact and relaxed precision, recall and F1 of the sentences, keyed by `PAPER_COLUMNS`."""
-    return flatten_scores(score_sentences(sentences, scoring))
 
 
 def reproduction_rows(runs: list) -> list:

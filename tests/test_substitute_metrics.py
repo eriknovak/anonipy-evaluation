@@ -1,15 +1,6 @@
-import importlib.util
-from pathlib import Path
-
 import pytest
 
-REPO_DIR = Path(__file__).resolve().parents[1]
-EXPERIMENT_DIR = REPO_DIR / "experiments" / "programmes" / "substitution-evaluation" / "substitute-quality-metrics"
-
-# other experiments also have their own modules, so this one loads under its own name
-_spec = importlib.util.spec_from_file_location("substitute_quality_metrics", EXPERIMENT_DIR / "substitute_metrics.py")
-metrics = importlib.util.module_from_spec(_spec)
-_spec.loader.exec_module(metrics)
+from src.utils import substitute_metrics as metrics
 
 
 # ======================================

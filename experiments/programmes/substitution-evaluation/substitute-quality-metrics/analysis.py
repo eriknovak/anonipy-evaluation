@@ -36,11 +36,10 @@ from scipy import sparse
 
 EXPERIMENT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(EXPERIMENT_DIR.parents[2] / "tools"))
-sys.path.insert(0, str(EXPERIMENT_DIR))
 
 from analysis_helpers import REPO_DIR, entity_chars  # noqa: E402
 from create_assets import FULL_WIDTH, HALF_TALL, Claim, save_figure  # noqa: E402
-from substitute_metrics import (  # noqa: E402
+from src.utils.substitute_metrics import (  # noqa: E402
     CLEAN,
     CONTAINED,
     COPIED,

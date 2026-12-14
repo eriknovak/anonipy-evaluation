@@ -1,0 +1,6 @@
+field,type,distinct,values
+text,text,,
+tokenized_text,text,,
+ner,text,,
+language,categorical,7,English; Dutch; German; Slovene; French
+domain,categorical,5,general; banking; finance; legal; healthcare
