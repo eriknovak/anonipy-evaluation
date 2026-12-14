@@ -1,6 +1,7 @@
-"""Protected exact F1 and the near-copy test of the substitute-quality-metrics experiment.
+"""Protected exact F1 and the near-copy test of a substitute against its source entity.
 
-A substitute is a near-copy of its source entity ([D2] of the record) when,
+A substitute is a near-copy of its source entity ([D2] of the
+substitute-quality-metrics record) when,
 ignoring case and whitespace runs, it equals its source, has an edit
 similarity of NEAR_COPY_SIMILARITY or more to it, or contains or sits inside
 it with the shorter text MIN_CONTAINED_CHARS characters or longer. A source
@@ -25,7 +26,7 @@ Public functions:
     source_text_share(rebuilt, substitutes)  the share of source entities still in their rebuilt unit
 
 Example:
-    from substitute_metrics import protected_scores
+    from src.utils.substitute_metrics import protected_scores
     scores = protected_scores(rebuilt, predictions, substitutes)
 """
 
@@ -126,7 +127,7 @@ def copy_class(source: str, substitute: str) -> str:
 # ======================================
 
 
-def _compact(text: str) -> str:
+def without_spaces(text: str) -> str:
     """The text without whitespace, to match a tokenized gold text to its substitute."""
     return "".join(text.split())
 
@@ -163,7 +164,7 @@ def protected_counts(
     # index each unit's substitutes by their whitespace-free text
     sources: Dict[int, Dict[str, List[Tuple[str, str]]]] = defaultdict(lambda: defaultdict(list))
     for record in substitutes:
-        sources[record["sentence_index"]][_compact(record["generated_text"])].append(
+        sources[record["sentence_index"]][without_spaces(record["generated_text"])].append(
             (record["original_text"], record["generated_text"])
         )
 
@@ -176,7 +177,7 @@ def protected_counts(
         # charge the gold with a near-copied source
         charged_keys = set()
         for entity in gold:
-            pairs = sources[index][_compact(entity["text"])]
+            pairs = sources[index][without_spaces(entity["text"])]
             if not pairs:
                 raise ValueError(f"sentence {index}: gold text {entity['text']!r} has no substitute record")
             if any(copy_class(source, substitute) != CLEAN for source, substitute in pairs):
@@ -300,6 +301,6 @@ def source_text_share(rebuilt: List[dict], substitutes: List[dict]) -> float:
     sources = [(record["sentence_index"], _normalize(record["original_text"])) for record in substitutes]
     eligible = [(index, source) for index, source in sources if len(source) >= MIN_CONTAINED_CHARS]
     # without whitespace: a source is its tokens joined by spaces, the text keeps its own spacing
-    found = sum(_compact(source) in _compact(_normalize(rebuilt[index]["text"])) for index, source in eligible)
+    found = sum(without_spaces(source) in without_spaces(_normalize(rebuilt[index]["text"])) for index, source in eligible)
 
     return found / len(eligible) if eligible else 0.0

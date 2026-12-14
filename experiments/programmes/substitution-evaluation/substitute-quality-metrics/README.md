@@ -162,7 +162,7 @@ concluded: 2026-12-11
   3. A gold entity with any copied, near-copied or contained source is charged: it leaves the unit's gold, and a prediction with the same text and label leaves the predictions, so it counts as a miss and not as a false positive.
   4. Score the remaining gold and predictions by exact (text, label) match, summed over units; with nothing charged this is plain exact F1.
 - **Settings**: `NEAR_COPY_SIMILARITY` (0.85, the similarity at which a substitute is a near-copy) and `MIN_CONTAINED_CHARS` (4, the shortest text that counts as contained), constants in the module
-- **Code**: `experiments/programmes/substitution-evaluation/substitute-quality-metrics/substitute_metrics.py::protected_scores`, `::copy_class`, `::edit_similarity`
+- **Code**: `src/utils/substitute_metrics.py::protected_scores`, `::copy_class`, `::edit_similarity`
 
 ### M6 — Compare each model with Gemma3-12B on the dataset average
 
@@ -187,7 +187,7 @@ concluded: 2026-12-11
   3. The length ratio is a substitute's characters over its source's, averaged over substitutes. Empty, schema-breaking and cut-off replies are counted as the generation flagged them, summed over datasets per model.
   4. The source-text share is the part of sources of four characters or more whose text, case and whitespace ignored, still occurs in their rebuilt unit's text, so a source the rebuild could not replace ([M3] step 3) counts as still there; it is reported per model and dataset, with no label cut and no interval.
   5. Each share is averaged over the three seeds. The charged share, each leak class and the top-five share get a 95% interval from a cluster bootstrap over the units of [M6], 10,000 resamples; distinct substitutes per source gets none, as resampling whole documents changes how many distinct names a draw holds. A label enters the per-label table only with at least 50 substitutes at every seed. On CoNLL-2003 these statistics count all four labels, miscellaneous included, though the score keeps three. The top-five interval sits above its point value, since resampling duplicates frequent substitutes.
-- **Code**: `experiments/programmes/substitution-evaluation/substitute-quality-metrics/substitute_metrics.py::substitute_rows`, `::aggregate_rows`, `::source_text_share`; `experiments/programmes/substitution-evaluation/substitute-quality-metrics/analysis.py::leak_share_intervals`, `::top_five_interval`, `::consistency_shares`
+- **Code**: `src/utils/substitute_metrics.py::substitute_rows`, `::aggregate_rows`, `::source_text_share`; `experiments/programmes/substitution-evaluation/substitute-quality-metrics/analysis.py::leak_share_intervals`, `::top_five_interval`, `::consistency_shares`
 
 ## Decisions
 

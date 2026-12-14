@@ -42,9 +42,18 @@ import torch
 import yaml
 from gliner import GLiNER
 
-from analysis import EXPERIMENT_DIR, RAW_DIR, REPO_DIR, flat_scores, load_runs, predictions_path
+from analysis import EXPERIMENT_DIR, REPO_DIR
 # analysis puts the shared tools folder on the import path
-from analysis_helpers import copied_digests, file_sha256, git_value, record_branch  # noqa: E402
+from analysis_helpers import (  # noqa: E402
+    PAPER_RAW_DIR,
+    copied_digests,
+    file_sha256,
+    flat_scores,
+    git_value,
+    load_runs,
+    predictions_path,
+    record_branch,
+)
 from src.utils.evaluate import LABEL_FILTERS, predict_sentences, save_sentences
 from src.utils.ner_evaluation import Scoring
 
@@ -73,7 +82,7 @@ def copied_runs(dataset: str, tier: str, test_sets_dir: Optional[str]) -> list:
         predictions path per label filter, its variant and round tags, and the
         key of the copied file's SHA-256 a tracked run must match.
     """
-    folder = Path(test_sets_dir or RAW_DIR / f"{dataset}-test-sets")
+    folder = Path(test_sets_dir or PAPER_RAW_DIR / f"{dataset}-test-sets")
     return [
         {
             **run,
@@ -199,7 +208,7 @@ def main(args):
         "label_filters": ",".join(runs[0]["label_filters"]),
         **{f"{library}_version": version(library) for library in LOGGED_LIBRARIES},
     }
-    digests = copied_digests(RAW_DIR)
+    digests = copied_digests(PAPER_RAW_DIR)
 
     with mlflow.start_run(run_name=f"gliner-{args.dataset}", tags=tags):
         mlflow.log_params(params)

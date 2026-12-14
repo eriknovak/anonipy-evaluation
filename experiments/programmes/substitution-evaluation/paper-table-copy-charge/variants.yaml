@@ -1,0 +1,10 @@
+variants:
+  plain-scoring:
+    round: R1
+    parent: fixed-scoring-significance#fixed-scoring
+    what: the paper's 18 models scored by fixed exact matching, with a copied entity counted as found
+  copy-charged-scoring:
+    round: R1
+    parent: plain-scoring
+    what: the same sets and predictions, with every copied, near-copied or contained substitute counted as a miss
+    changes: {copied_substitutes: misses}

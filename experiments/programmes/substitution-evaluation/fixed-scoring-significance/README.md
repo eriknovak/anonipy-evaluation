@@ -143,7 +143,7 @@ concluded: 2026-12-10
   6. From each replacement file alone, per model: the shares of source texts whose substitute is empty, spans several lines, equals the source text without whitespace, or is used by no other source text, written to `tables/replacement-quality-by-model.csv`.
 - **Code**:
   - step 1: `src/utils/ner_evaluation.py::count_lost_entities`
-  - step 2: `experiments/programmes/substitution-evaluation/fixed-scoring-significance/analysis.py::single_sentence_texts`
+  - step 2: `experiments/tools/analysis_helpers.py::single_sentence_texts`
   - step 3: `experiments/programmes/substitution-evaluation/fixed-scoring-significance/analysis.py::split_lost_entities`, `::without_spaces`
   - step 4–5: `experiments/programmes/substitution-evaluation/fixed-scoring-significance/analysis.py::dropped_entity_rows`
   - step 6: `experiments/programmes/substitution-evaluation/fixed-scoring-significance/analysis.py::replacement_quality_rows`

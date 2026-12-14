@@ -36,19 +36,18 @@ from scipy import sparse
 
 EXPERIMENT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(EXPERIMENT_DIR.parents[2] / "tools"))
-sys.path.insert(0, str(EXPERIMENT_DIR))
 
 from analysis_helpers import REPO_DIR, entity_chars  # noqa: E402
 from create_assets import FULL_WIDTH, HALF_TALL, Claim, save_figure  # noqa: E402
-from substitute_metrics import (  # noqa: E402
+from src.utils.substitute_metrics import (  # noqa: E402
     CLEAN,
     CONTAINED,
     COPIED,
     NEAR_COPIED,
     TOP_COUNT,
-    _compact,
     aggregate_rows,
     protected_counts,
+    without_spaces,
     source_text_share,
     substitute_rows,
 )
@@ -862,7 +861,7 @@ def identifier_units(original: list, rebuilt: list, predictions: list, substitut
     types = defaultdict(lambda: defaultdict(set))
     for record in substitutes:
         source_types = original[record["sentence_index"]]["identifier_types"]
-        types[record["sentence_index"]][_compact(record["generated_text"])].add(source_types[record["entity_index"]])
+        types[record["sentence_index"]][without_spaces(record["generated_text"])].add(source_types[record["entity_index"]])
 
     # keep the spans with an identifier source, and drop the predictions of the rest
     units, records = [], []
@@ -870,7 +869,7 @@ def identifier_units(original: list, rebuilt: list, predictions: list, substitut
         kept, dropped = [], set()
         for span in example["ner"]:
             entity = get_true_entities([span], example["tokenized_text"])[0]
-            if types[index][_compact(entity["text"])] - {NO_MASK}:
+            if types[index][without_spaces(entity["text"])] - {NO_MASK}:
                 kept.append(span)
             else:
                 dropped.add((entity["text"], entity["label"]))
