@@ -57,7 +57,7 @@ concluded:
 - **Tests**: Whether the paper's ranking holds once copies are charged, before the text and Table 1 of the paper change.
 - **Clauses**: H1, Q1, Q2, Q3
 - **Budget**: No runs; minutes on a laptop CPU. The round ends early if the substitutes of the top models cannot be traced to their sources ([D3]).
-- **Pre-registered at**:
+- **Pre-registered at**: 30c7656
 - **Closed**:
 
 ## Design
@@ -99,7 +99,26 @@ concluded:
 
 ### M2 — Score each set with copies charged
 
+- **Input**: one substituted test set, GLiNER's saved predictions on it with every gold label kept, and the substitute records of [M1].
+- **Output**: per sentence, the exact true positives, false positives and false negatives with and without the charge; from them `tables/protected-f1-by-test-set.csv` and `tables/protected-f1-difference-by-model.csv`.
+- **How**:
+  1. Score each sentence with fixed exact matching: plain exact F1.
+  2. Charge each gold entity whose text a copied, near-copied or contained substitute of its sentence produced: it becomes a false negative, and every prediction with its text and label is dropped ([D2]). The result is protected exact F1. A gold entity traced to no source is left uncharged ([D3]).
+  3. Resample the test sentences 10,000 times with one seed, the same draw for every set, and take the 2.5th and 97.5th percentiles: the interval of protected exact F1, of its drop from plain exact F1, and of its gap to the dataset's highest set ([D1]).
+  4. On Synthetic PII, test Gemma3-12B against each of the 16 non-Gemma sets with a paired permutation test of 10,000 sentence swaps, and adjust the 16 p-values by Holm's method ([D1]).
+  5. Read beside the clauses: protected exact F1 with every untraced gold entity also charged, and with each source entity left in place ([M4]) that is no gold entity counted as one more miss, its predictions dropped.
+- **Code**: `experiments/programmes/substitution-evaluation/paper-table-copy-charge/analysis.py::score_set`, `protected_rows`, `reference_rows`; the charge is `src/utils/substitute_metrics.py::protected_counts`
+
 ### M3 — Score each language of Synthetic PII
+
+- **Input**: the per-sentence plain exact counts of [M2] on the 18 substituted sets, and the same counts on the original Synthetic PII test set.
+- **Output**: `tables/f1-by-language.csv`: plain exact F1 per language and test set, the mean over the 18 substituted sets, and the Slovene gaps, each with its interval.
+- **How**:
+  1. Pool each language's sentences and compute plain exact F1 from the summed counts.
+  2. Draw 10,000 resamples of the sentences within each language, one seed, and use the same draws for all 19 sets, so the sets are compared on the same sentences ([D5]).
+  3. The Slovene gap is Slovene F1 minus the unweighted mean F1 of the other six languages, computed on all sentences and on each resample; the mean over the 18 substituted sets is taken per resample as well.
+  4. The paired difference of gaps is the substituted sets' mean gap minus the original's, per resample; each interval is the 2.5th to 97.5th percentile.
+- **Code**: `experiments/programmes/substitution-evaluation/paper-table-copy-charge/analysis.py::language_rows`
 
 ### M4 — Sort the entities left in place by cause
 
