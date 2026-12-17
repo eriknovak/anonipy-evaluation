@@ -25,6 +25,8 @@ term; never remove one a record still uses.
 - **Accuracy**: the share of all decisions that are correct; misleading when classes are imbalanced.
 - **Cohen's κ** (κ, kappa): agreement between two raters beyond what chance would give; 1 is full agreement, 0 chance level, below 0 worse than chance.
 - **Fit rating**: the rating from 1 to 5 a blind judge model gives a substitute for how well it fits its sentence: right kind of entity, natural in that language, grammatical; higher is better.
+- **Detection score**: the F1 of a named-entity detector on a substituted test set, the paper's measure of a good substitute; here protected exact F1 under the multilingual GLiNER.
+- **Latin-script share**: the share of entities written in Greek letters whose substitute is in Latin letters only; higher means more substitutes in the wrong script.
 - **English-name share**: the share of person substitutes in non-English text found among the names the same model gives for English text under the English prompt; higher means more English names in other languages.
 - **Seconds per substitute**: the wall-clock time a model takes to generate all substitutes of one test set in one batch, divided by their number, with model loading left out.
 
@@ -83,6 +85,7 @@ term; never remove one a record still uses.
 - **One-change reading**: the earlier experiment's comparison on Synthetic PII with its fine-tuned detector, changing only the copy charge, so a changed word is due to the charge alone.
 - **Plain exact F1**: exact F1 with no copy charge, the score the paper reports; set beside protected exact F1, it separates the effect of the charge from everything else.
 - **Slovene gap**: exact F1 on Slovene sentences minus the unweighted mean over the other six Synthetic PII languages; below zero means Slovene scores lower.
+- **Judged gap** (gap to rate): a sentence with one entity left out, shown to the judge with every candidate substitute for that place.
 - **Top group**: the sets whose protected exact F1 interval of difference to the dataset's highest set still includes zero.
 - **Pass line**: the line between a passing word, better or equivalent, and worse; a model crosses it when one score passes it and another reads it worse.
 - **Leave-one-dataset-out** (left-out dataset, cut): the comparison repeated five times, each time averaging over four datasets, to see whether one dataset decides a word.
@@ -106,7 +109,7 @@ term; never remove one a record still uses.
 
 ## Other
 
-- **Outcome word** (word): the label a rule gives a clause or record: better, equivalent, worse or undecided for a comparison; confirmed, refuted or inconclusive for a bar; adopted, rejected or partial for a record, partial when its decisive clauses split.
+- **Outcome word** (word): the label a rule gives a clause or record: better, equivalent, worse or undecided for a comparison; confirmed, refuted or inconclusive for a bar; answered or unanswered for a measurement; adopted, rejected or partial for a record.
 - **Reading** (single-score, broader-score, undecided reading): the named branch of a Verdict rule an outcome takes, saying what follows from it, such as which score the paper reports.
 - **Adoption candidate**: a change to the evaluation code a verdict suggests, written as a proposal; a later development task adopts it.
 - **Design critique**: a review of an experiment's design by a separate reviewer before its runs; it proposes changes, and the user accepts or declines each.
