@@ -3,7 +3,8 @@
 Writes the statistics of the two test sets, the tables the clauses are read on
 and the figure to tables/ and figures/. Every interval is a 95% percentile
 interval over resampled sentences, with the same draws for every variant, so a
-difference of two variants is paired.
+difference of two variants is paired. The draws of a top-five share are shifted
+to centre on its value, since a resample repeats the frequent substitutes.
 
 Example:
     PYTHONPATH=. .venv/bin/python \
@@ -16,7 +17,7 @@ from collections import defaultdict
 from functools import lru_cache
 from itertools import combinations
 from pathlib import Path
-from typing import Callable, Dict, List, NamedTuple, Optional
+from typing import Callable, Dict, List, NamedTuple
 
 import numpy as np
 import yaml
@@ -37,7 +38,7 @@ from create_assets import FULL_WIDTH, Claim, save_figure  # noqa: E402
 from rate_substitute_fit import load_json, load_lines, substitute_rating, substitutes_path  # noqa: E402
 from table_rules import save_table  # noqa: E402
 
-from src.utils.substitute_metrics import CLEAN, COPIED, TOP_COUNT, copy_class, protected_counts  # noqa: E402
+from src.utils.substitute_metrics import CLEAN, COPIED, TOP_COUNT, protected_counts, substitute_rows  # noqa: E402
 from src.utils.vllm_label_generator import substitute_requests  # noqa: E402
 
 
@@ -60,7 +61,7 @@ MAIN_MODEL = "gemma3-12b"
 DATASETS = {"synthetic-pii": "Synthetic PII", "ssj500k": "SSJ500k"}
 MAIN_DATASET = "synthetic-pii"
 LANGUAGES = ["Slovene", "German", "Dutch", "French", "Italian", "Greek"]
-# the order the prompts are listed in; a longer name comes before its ending
+# the order the prompts are listed in
 PROMPTS = {"english": "English", "named": "language-naming", "native": "translated", "english-request": "request-form English"}
 
 RESAMPLES = 10_000
@@ -79,7 +80,7 @@ LATIN = re.compile(r"[A-Za-z]")
 
 def prompt_of(variant: str) -> str:
     """The prompt's name in a variant's name."""
-    return next(prompt for prompt in sorted(PROMPTS, key=len, reverse=True) if variant.endswith(f"-{prompt}"))
+    return next(prompt for prompt in PROMPTS if variant.endswith(f"-{prompt}"))
 
 
 def model_of(variant: str) -> str:
@@ -105,9 +106,10 @@ def is_person(record: dict, language: str) -> bool:
 
 @lru_cache(maxsize=None)
 def substitutes(dataset: str, variant: str, seed: int) -> list:
-    """A variant's tracked substitutes, each with its sentence's language and whether it is a person."""
+    """A variant's tracked substitutes with their copy class and failure flags, sentence language and person flag."""
     records = load_lines(substitutes_path({**JUDGE, "seed": seed}, RUN_MAP, "tracked", dataset, variant))
-    for record in records:
+    for record, row in zip(records, substitute_rows(records)):
+        record.update({key: row[key] for key in ("substitute", "class", "empty", "schema_broken", "cut_off")})
         record["language"] = test_set(dataset)[record["sentence_index"]]["language"]
         record["is_person"] = is_person(record, record["language"])
     return records
@@ -138,6 +140,20 @@ def detection_counts(dataset: str, variant: str) -> np.ndarray:
         predictions = load_lines(REPO_DIR / template.format(tier="tracked", dataset=dataset, variant=stored or variant, seed=seed))
         counts.append(protected_counts(rebuilt, predictions, load_lines(path))[read_sentences(dataset), :3])
     return np.stack(counts)
+
+
+class Cut(NamedTuple):
+    """The entities a value is read on: everything, or one group of them."""
+
+    name: str
+    keeps: Callable[[dict], bool]
+
+
+ALL = Cut("all", lambda record: True)
+PERSON = Cut("person", lambda record: record["is_person"])
+OTHER = Cut("not person", lambda record: not record["is_person"])
+LABEL_CUTS = [Cut(label, lambda record, label=label: record["label"] == label) for label in ("location", "organization")]
+LANGUAGE_CUTS = [Cut(language.lower(), lambda record, language=language: record["language"] == language) for language in LANGUAGES]
 
 
 # ======================================
@@ -201,7 +217,7 @@ def detection_estimate(dataset: str, variant: str) -> Estimate:
     return estimate(dataset, statistic)
 
 
-def top_five_estimate(dataset: str, variant: str, cut: "Cut") -> Estimate:
+def top_five_estimate(dataset: str, variant: str, cut: Cut) -> Estimate:
     """The share of a cut's substitutes its five most frequent take, averaged over seeds."""
     position = {int(sentence): i for i, sentence in enumerate(read_sentences(dataset))}
 
@@ -209,7 +225,7 @@ def top_five_estimate(dataset: str, variant: str, cut: "Cut") -> Estimate:
         shares = []
         for seed in SEEDS:
             records = [r for r in read_substitutes(dataset, variant, seed) if cut.keeps(r)]
-            _, texts = np.unique([normalized(r["generated_text"]) for r in records], return_inverse=True)
+            _, texts = np.unique([r["substitute"] for r in records], return_inverse=True)
             places = [position[r["sentence_index"]] for r in records]
             uses = sparse.csr_matrix((np.ones(len(records)), (texts, places)), shape=(texts.max() + 1, len(position)))
             top = []
@@ -219,7 +235,9 @@ def top_five_estimate(dataset: str, variant: str, cut: "Cut") -> Estimate:
             shares.append(np.concatenate(top))
         return np.mean(shares, axis=0)
 
-    return estimate(dataset, statistic)
+    share = estimate(dataset, statistic)
+    # a resample repeats frequent substitutes, so its share runs high
+    return share._replace(draws=share.draws - share.draws.mean() + share.value)
 
 
 # ======================================
@@ -227,26 +245,8 @@ def top_five_estimate(dataset: str, variant: str, cut: "Cut") -> Estimate:
 # ======================================
 
 
-class Cut(NamedTuple):
-    """The entities a value is read on: everything, person names or one language."""
-
-    name: str
-    keeps: Callable[[dict], bool]
-
-
-ALL = Cut("all", lambda record: True)
-PERSON = Cut("person", lambda record: record["is_person"])
-OTHER = Cut("not person", lambda record: not record["is_person"])
-LABEL_CUTS = [Cut(label, lambda record, label=label: record["label"] == label) for label in ("location", "organization")]
-LANGUAGE_CUTS = [Cut(language.lower(), lambda record, language=language: record["language"] == language) for language in LANGUAGES]
-PERSON_LANGUAGE_CUTS = [
-    Cut(f"{language.lower()}_person", lambda record, language=language: record["is_person"] and record["language"] == language)
-    for language in LANGUAGES
-]
-
-
 @lru_cache(maxsize=None)
-def fit_estimate(dataset: str, variant: str, cut: Cut) -> Optional[Estimate]:
+def fit_estimate(dataset: str, variant: str, cut: Cut) -> Estimate:
     """The mean fit rating of a variant's substitutes at the rated seed, near-copies and empty replies at 1 (D2)."""
     rows = []
     for record in read_substitutes(dataset, variant, JUDGE["seed"]):
@@ -277,7 +277,7 @@ def fit_difference_rows() -> list:
     rows = []
     for dataset in DATASETS:
         # SSJ500k is Slovene throughout, so it is cut by its labels
-        narrower = [*LANGUAGE_CUTS, *PERSON_LANGUAGE_CUTS] if dataset == MAIN_DATASET else LABEL_CUTS
+        narrower = LANGUAGE_CUTS if dataset == MAIN_DATASET else LABEL_CUTS
         for model in MODELS:
             for cut in [ALL, PERSON, OTHER, *narrower]:
                 for second, first in combinations(model_variants(model), 2):
@@ -331,15 +331,10 @@ def detection_rows() -> list:
 # ======================================
 
 
-def normalized(text: str) -> str:
-    """The text case-folded with every whitespace run as one space."""
-    return " ".join(text.casefold().split())
-
-
 def english_names(model: str) -> set:
     """The person names a model gives for the English sentences under the English prompt, over all seeds."""
     records = (r for seed in SEEDS for r in substitutes(MAIN_DATASET, f"{model}-english", seed))
-    return {normalized(r["generated_text"]) for r in records if r["language"] == "English" and r["is_person"]}
+    return {r["substitute"] for r in records if r["language"] == "English" and r["is_person"]}
 
 
 @lru_cache(maxsize=None)
@@ -351,7 +346,7 @@ def trait_estimates(dataset: str, variant: str) -> Dict[str, Estimate]:
     def share(keeps: Callable[[dict], bool], holds: Callable[[dict], bool]) -> Estimate:
         return mean_estimate(dataset, [[(r["sentence_index"], holds(r)) for r in records if keeps(r)] for records in by_seed])
 
-    traits = {"english_name_share": share(PERSON.keeps, lambda r: normalized(r["generated_text"]) in names)}
+    traits = {"english_name_share": share(PERSON.keeps, lambda r: r["substitute"] in names)}
     if dataset == MAIN_DATASET:
         # a Greek source is one with a Greek letter; a Latin reply has Latin letters and no Greek one
         traits["latin_for_greek_share"] = share(
@@ -360,9 +355,9 @@ def trait_estimates(dataset: str, variant: str) -> Dict[str, Estimate]:
         )
     return {
         **traits,
-        "copied_share": share(ALL.keeps, lambda r: copy_class(r["original_text"], r["generated_text"]) == COPIED),
+        "copied_share": share(ALL.keeps, lambda r: r["class"] == COPIED),
         # copied, near-copied or contained: the substitutes the score charges and the judge's rule rates 1
-        "charged_share": share(ALL.keeps, lambda r: copy_class(r["original_text"], r["generated_text"]) != CLEAN),
+        "charged_share": share(ALL.keeps, lambda r: r["class"] != CLEAN),
         "top_five_share": top_five_estimate(dataset, variant, ALL),
         "person_top_five_share": top_five_estimate(dataset, variant, PERSON),
     }
@@ -377,9 +372,9 @@ def trait_rows(dataset: str) -> list:
             rows.append({
                 "variant": variant,
                 **{k: v for name, share in trait_estimates(dataset, variant).items() for k, v in share.columns(name).items()},
-                "schema_breaking_replies": sum(not r["schema_ok"] for r in records),
-                "empty_replies": sum(not r["generated_text"].strip() for r in records),
-                "cut_off_replies": sum(bool(r["cut_off"]) for r in records),
+                "schema_breaking_replies": sum(r["schema_broken"] for r in records),
+                "empty_replies": sum(r["empty"] for r in records),
+                "cut_off_replies": sum(r["cut_off"] for r in records),
             })
     return rows
 
@@ -437,15 +432,21 @@ def clause_reading_rows() -> list:
     """The readings each clause is answered by, as differences from the English prompt."""
     rows = []
     main = {prompt: f"{MAIN_MODEL}-{prompt}" for prompt in PROMPTS}
+
+    # Q1: the main model's fit rating
     for cut, words in ((ALL, "all entities"), (PERSON, "person names")):
         for prompt in ("native", "named", "english-request"):
             difference = fit_estimate(MAIN_DATASET, main[prompt], cut).minus(fit_estimate(MAIN_DATASET, main["english"], cut))
             rows.append(reading("Q1", f"{PROMPTS[prompt]} minus English prompt, fit rating, {words}", difference))
         difference = fit_estimate(MAIN_DATASET, main["native"], cut).minus(fit_estimate(MAIN_DATASET, main["named"], cut))
         rows.append(reading("Q1", f"translated minus language-naming prompt, fit rating, {words}", difference))
+
+    # Q2: its detection score
     for prompt in ("native", "named", "english-request"):
         difference = detection_estimate(MAIN_DATASET, main[prompt]).minus(detection_estimate(MAIN_DATASET, main["english"]))
         rows.append(reading("Q2", f"{PROMPTS[prompt]} minus English prompt, protected exact F1", difference))
+
+    # Q3: the other models and real text
     for dataset in DATASETS:
         for model in MODELS:
             if (dataset, model) != (MAIN_DATASET, MAIN_MODEL):
@@ -454,34 +455,47 @@ def clause_reading_rows() -> list:
     for model in MODELS:
         difference = fit_estimate("ssj500k", f"{model}-native", ALL).minus(fit_estimate("ssj500k", f"{model}-named", ALL))
         rows.append(reading("Q3", f"{MODELS[model]}, SSJ500k, translated minus language-naming prompt, fit rating", difference))
+
+    # Q4: the traits of the main model's substitutes
     traits = {prompt: trait_estimates(MAIN_DATASET, main[prompt]) for prompt in ("english", "native", "named")}
     for prompt in ("native", "named"):
         for name, english in traits["english"].items():
             difference = traits[prompt][name].minus(english)
             rows.append(reading("Q4", f"{PROMPTS[prompt]} minus English prompt, {name.replace('_', ' ')}", difference))
+
     return rows
 
 
 def audit_rows() -> list:
     """The counts the clause critique checks."""
+    # the smallest cell a fit rating is read on
     fewest = min(
         (sum(gap["language"] == language and gap["is_person"] for key, gap in ratings(0).items() if key[0] == MAIN_DATASET), language)
         for language in LANGUAGES
     )
+
+    # the tracked files of the new variants
     generated = [v for v in RUN_MAP["variants"] if v not in JUDGE["stored_variants"]]
     paths = [RUN_MAP["paths"][kind].format(tier="tracked", dataset=d, variant=v, seed=s)
              for kind in ("substitutes", "predictions") for d in DATASETS for v in generated for s in SEEDS]
     found = sum((REPO_DIR / path).exists() for path in paths)
-    calls = [line for order in (0, 1) for line in load_lines(REPO_DIR / JUDGE["ratings"].format(tier="tracked", order=order))]
+
+    # the judge's calls; a rerun that saved an entity twice would lift the rated count
+    first, repeats = (load_lines(REPO_DIR / JUDGE["ratings"].format(tier="tracked", order=order)) for order in (0, 1))
+    calls = [*first, *repeats]
     failed = sum(len(line["failed_attempts"]) for line in calls)
+    tokens = {kind: sum(line[f"{kind}_tokens"] for line in calls) for kind in ("input", "output")}
+    rated = sum(len(line["gaps"]) for line in first)
     expected_gaps = sum(len(read_substitutes(d, VARIANTS[0], JUDGE["seed"])) for d in DATASETS)
+
     return [
         {"check": "rows shared between splits", "count": None, "expected": 0, "note": "no training or tuning split: every model is used as released"},
         {"check": "fewest rows per cell", "count": fewest[0], "expected": None, "note": f"{fewest[1]} person names, one variant at one seed"},
-        {"check": "fewest seeds per configuration", "count": 1, "expected": 1, "note": "fit rating at seed 0; every other value is averaged over 3 seeds"},
+        {"check": "fewest seeds per configuration", "count": 1, "expected": None, "note": "fit rating at seed 0; every other value is averaged over 3 seeds"},
         {"check": "tracked generation and prediction sets", "count": found, "expected": len(paths), "note": "one generation and one prediction per new variant, dataset and seed"},
-        {"check": "judge calls", "count": len(calls), "expected": len(calls), "note": f"{failed} failed attempts"},
-        {"check": "rated entities", "count": len(ratings(0)), "expected": expected_gaps, "note": ""},
+        {"check": "judge calls", "count": len(calls), "expected": None,
+         "note": f"{len(repeats)} of them repeats, {failed} failed attempts, {tokens['input']} input and {tokens['output']} output tokens"},
+        {"check": "rated entities", "count": rated, "expected": expected_gaps, "note": ""},
         {"check": "scratch runs", "count": 0, "expected": None, "note": "no clause reads a scratch file"},
     ]
 
