@@ -495,7 +495,7 @@ def draw_fit_figure(rows: list) -> None:
     """The fit gain of naming the language and of translating the prompt over all entities, per model and dataset."""
     panels = [
         [
-            {"label": f"{row['model']}, {row['prompt']}",
+            {"group": row["model"], "label": f"{row['model']}, {row['prompt']}",
              "estimate": row["all_difference"], "low": row["all_difference_low"], "high": row["all_difference_high"],
              "emphasis": "highlight" if row["prompt"] == PROMPTS["native"] else None}
             for row in rows
