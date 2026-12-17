@@ -1,0 +1,73 @@
+quantity,dataset,language,setup,value,note
+units,synthetic-pii,Dutch,,91,
+entities,synthetic-pii,Dutch,,537,
+units,synthetic-pii,English,,92,
+entities,synthetic-pii,English,,580,
+units,synthetic-pii,French,,85,
+entities,synthetic-pii,French,,535,
+units,synthetic-pii,German,,89,
+entities,synthetic-pii,German,,491,
+units,synthetic-pii,Greek,,80,
+entities,synthetic-pii,Greek,,390,
+units,synthetic-pii,Italian,,83,
+entities,synthetic-pii,Italian,,523,
+units,synthetic-pii,Slovene,,86,
+entities,synthetic-pii,Slovene,,376,
+person substitutes also given for English text,synthetic-pii,Dutch,gemma3-12b-vllm,0.098,n=348 over 3 seeds
+person substitutes also given for English text,synthetic-pii,French,gemma3-12b-vllm,0.201,n=294 over 3 seeds
+person substitutes also given for English text,synthetic-pii,German,gemma3-12b-vllm,0.579,n=309 over 3 seeds
+person substitutes also given for English text,synthetic-pii,Greek,gemma3-12b-vllm,0.007,n=300 over 3 seeds
+Greek source replaced by text with no Greek letter but Latin ones,synthetic-pii,Greek,gemma3-12b-vllm,0.067,n=906
+person substitutes also given for English text,synthetic-pii,Italian,gemma3-12b-vllm,0.044,n=339 over 3 seeds
+person substitutes also given for English text,synthetic-pii,Slovene,gemma3-12b-vllm,0.044,n=315 over 3 seeds
+five most frequent non-English substitutes,synthetic-pii,,gemma3-12b-vllm,Elara Vance x87 / 987654321 x80 / Elias Thorne x77 / Eleanor Vance x69 / Rotterdam x62,
+person substitutes also given for English text,synthetic-pii,Dutch,gemma3-4b-vllm,0.049,n=348 over 3 seeds
+person substitutes also given for English text,synthetic-pii,French,gemma3-4b-vllm,0.272,n=294 over 3 seeds
+person substitutes also given for English text,synthetic-pii,German,gemma3-4b-vllm,0.333,n=309 over 3 seeds
+person substitutes also given for English text,synthetic-pii,Greek,gemma3-4b-vllm,0.0,n=300 over 3 seeds
+Greek source replaced by text with no Greek letter but Latin ones,synthetic-pii,Greek,gemma3-4b-vllm,0.046,n=906
+person substitutes also given for English text,synthetic-pii,Italian,gemma3-4b-vllm,0.171,n=339 over 3 seeds
+person substitutes also given for English text,synthetic-pii,Slovene,gemma3-4b-vllm,0.244,n=315 over 3 seeds
+five most frequent non-English substitutes,synthetic-pii,,gemma3-4b-vllm,Silas Blackwood x131 / 987654321 x96 / Roma x66 / Rotterdam x65 / Berlin x59,
+person substitutes also given for English text,synthetic-pii,Dutch,qwen3-8b,0.011,n=348 over 3 seeds
+person substitutes also given for English text,synthetic-pii,French,qwen3-8b,0.105,n=294 over 3 seeds
+person substitutes also given for English text,synthetic-pii,German,qwen3-8b,0.537,n=309 over 3 seeds
+person substitutes also given for English text,synthetic-pii,Greek,qwen3-8b,0.0,n=300 over 3 seeds
+Greek source replaced by text with no Greek letter but Latin ones,synthetic-pii,Greek,qwen3-8b,0.002,n=906
+person substitutes also given for English text,synthetic-pii,Italian,qwen3-8b,0.103,n=339 over 3 seeds
+person substitutes also given for English text,synthetic-pii,Slovene,qwen3-8b,0.044,n=315 over 3 seeds
+five most frequent non-English substitutes,synthetic-pii,,qwen3-8b,987654321 x77 / Lyon x51 / Lena Müller x49 / Sarah Johnson x39 / Marseille x37,
+person substitutes also given for English text,synthetic-pii,Dutch,olmo2-13b,0.08,n=348 over 3 seeds
+person substitutes also given for English text,synthetic-pii,French,olmo2-13b,0.197,n=294 over 3 seeds
+person substitutes also given for English text,synthetic-pii,German,olmo2-13b,0.249,n=309 over 3 seeds
+person substitutes also given for English text,synthetic-pii,Greek,olmo2-13b,0.017,n=300 over 3 seeds
+Greek source replaced by text with no Greek letter but Latin ones,synthetic-pii,Greek,olmo2-13b,0.285,n=906
+person substitutes also given for English text,synthetic-pii,Italian,olmo2-13b,0.056,n=339 over 3 seeds
+person substitutes also given for English text,synthetic-pii,Slovene,olmo2-13b,0.079,n=315 over 3 seeds
+five most frequent non-English substitutes,synthetic-pii,,olmo2-13b,Amsterdam x48 / Firenze x44 / random_date x38 / Rome x36 / Avignon x35,
+"protected exact F1, non-English units",synthetic-pii,,gemma3-12b-vllm,0.7534,
+"protected exact F1, non-English units",synthetic-pii,,gemma3-4b-vllm,0.7598,
+"protected exact F1, non-English units",synthetic-pii,,qwen3-8b,0.7136,
+"protected exact F1, non-English units",synthetic-pii,,olmo2-13b,0.7287,
+95% half-width of the F1 difference,synthetic-pii,,gemma3-4b-vllm vs gemma3-12b-vllm,0.0109,difference 0.0064
+95% half-width of the F1 difference,synthetic-pii,,qwen3-8b vs gemma3-12b-vllm,0.0126,difference -0.0397
+95% half-width of the F1 difference,synthetic-pii,,olmo2-13b vs gemma3-12b-vllm,0.0119,difference -0.0247
+equal substitutes between two seeds,synthetic-pii,,gemma3-12b-vllm,0.547,n=2852
+"95% half-width of a preference share, one seed",synthetic-pii,,within-unit agreement 0.0,0.0182,
+"95% half-width of a preference share, one seed",synthetic-pii,,within-unit agreement 0.5,0.0271,
+units,ssj500k,Slovene,,318,
+entities,ssj500k,Slovene,,576,
+five most frequent non-English substitutes,ssj500k,,gemma3-12b-vllm,Eleanor Vance x91 / Elias Thorne x69 / Elias Vance x42 / Ljubljana x39 / Marcus x37,
+five most frequent non-English substitutes,ssj500k,,gemma3-4b-vllm,David Miller x63 / Sarah Miller x39 / Austria x32 / Silas x30 / Sam x28,
+five most frequent non-English substitutes,ssj500k,,qwen3-8b,John Doe x149 / Sarah x87 / Sarah Mitchell x60 / John x47 / Slovenia x38,
+five most frequent non-English substitutes,ssj500k,,olmo2-13b,John Doe x67 / Alex x50 / Paris x32 / Smith x26 / Tokyo x20,
+"protected exact F1, non-English units",ssj500k,,gemma3-12b-vllm,0.9151,
+"protected exact F1, non-English units",ssj500k,,gemma3-4b-vllm,0.9051,
+"protected exact F1, non-English units",ssj500k,,qwen3-8b,0.8879,
+"protected exact F1, non-English units",ssj500k,,olmo2-13b,0.8743,
+95% half-width of the F1 difference,ssj500k,,gemma3-4b-vllm vs gemma3-12b-vllm,0.0188,difference -0.0100
+95% half-width of the F1 difference,ssj500k,,qwen3-8b vs gemma3-12b-vllm,0.0186,difference -0.0272
+95% half-width of the F1 difference,ssj500k,,olmo2-13b vs gemma3-12b-vllm,0.0195,difference -0.0408
+equal substitutes between two seeds,ssj500k,,gemma3-12b-vllm,0.451,n=576
+"95% half-width of a preference share, one seed",ssj500k,,within-unit agreement 0.0,0.0401,
+"95% half-width of a preference share, one seed",ssj500k,,within-unit agreement 0.5,0.0502,

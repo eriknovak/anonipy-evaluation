@@ -8,9 +8,12 @@ import yaml
 REPO_DIR = Path(__file__).resolve().parents[1]
 EXPERIMENT_DIR = REPO_DIR / "experiments" / "programmes" / "substitution-evaluation" / "new-models-substitution"
 QUALITY_DIR = EXPERIMENT_DIR.parent / "substitute-quality-metrics"
+PROMPT_DIR = EXPERIMENT_DIR.parent / "prompt-language-effect"
 sys.path.insert(0, str(EXPERIMENT_DIR))
 
 import generate_substituted_test_sets as generation  # noqa: E402
+
+from src.utils.vllm_label_generator import PROMPTS  # noqa: E402
 
 
 def test_model_weights_sizes_the_downloaded_copy_when_the_repo_holds_another(monkeypatch, tmp_path):
@@ -55,3 +58,17 @@ def test_the_quality_experiment_generates_every_variant_with_the_earlier_setting
     assert quality["generation"] == earlier["generation"]
     assert set(quality["variants"]) == set(declared)
     assert {name: earlier["variants"][name] for name in declared} == quality["variants"]
+
+
+def test_the_prompt_experiment_changes_only_the_prompt_of_each_model():
+    earlier = yaml.safe_load((QUALITY_DIR / "configs" / "generation.yaml").read_text(encoding="utf8"))
+    config = yaml.safe_load((PROMPT_DIR / "configs" / "ablation-prompt-language.yaml").read_text(encoding="utf8"))
+    declared = yaml.safe_load((PROMPT_DIR / "variants.yaml").read_text(encoding="utf8"))["variants"]
+    earlier_settings = {settings["model"]: settings for settings in earlier["variants"].values()}
+
+    assert config["generation"] == earlier["generation"]
+    assert set(config["variants"]) <= set(declared)
+    for name, settings in config["variants"].items():
+        prompt = settings.pop("prompt")
+        assert prompt in PROMPTS and name.endswith(f"-{prompt}")
+        assert settings == earlier_settings[settings["model"]]

@@ -1,0 +1,46 @@
+# The judge that rates how well each substitute fits its sentence (D2, D5).
+#
+# model, effort: the Claude model and its reasoning effort, called through
+#   `claude -p` on the Claude plan this machine is signed in to
+# gaps_per_call: the entities rated in one call, all from different sentences
+# repeat_calls: the calls per dataset and language repeated with the candidates
+#   in another order
+# workers: the calls in flight at once
+# timeout_seconds: how long one try may take
+# attempts: the tries a call gets before the run stops; a rerun resumes
+# seed: the substitutes' run seed that is rated
+# run_map: the generation run map, which names each generated variant's files
+# stored_english: the earlier experiments' substitutes under the English prompt,
+#   by dataset; {variant} is the name in `stored_variants`
+# ratings: the output file template, filled with the tier and the candidate order
+# person_labels: the type words that name a person, per language; names of
+#   users, places, banks and companies are left out
+
+model: claude-opus-5-5
+effort: high
+gaps_per_call: 20
+repeat_calls: 2
+workers: 4
+attempts: 3
+timeout_seconds: 900
+seed: 0
+
+run_map: configs/ablation-prompt-language.yaml
+stored_english:
+  synthetic-pii: data/experiments/new-models-substitution/generations/tracked/synthetic-pii/{variant}/seed{seed}-substitutes.jsonl
+  ssj500k: data/experiments/substitute-quality-metrics/generations/tracked/ssj500k/{variant}/seed{seed}-substitutes.jsonl
+stored_variants:
+  gemma3-12b-english: gemma3-12b-vllm
+  gemma3-4b-english: gemma3-4b-vllm
+  qwen3-8b-english: qwen3-8b
+  olmo2-13b-english: olmo2-13b
+ratings: data/experiments/prompt-language-effect/ratings/{tier}/order{order}.jsonl
+
+person_labels:
+  English: [person, name, person name, patient name, attorney name, personal name]
+  Slovene: [person, osebno ime, ime, oseba, ime zdravnika, priimek, ime osebe, ime in priimek]
+  German: [name, person, patient, personenname, patientenname, arztname, personennamen, person name]
+  Dutch: [persoon, naam, patiëntnaam, persoonlijke naam, patiënt naam, arts naam, artsnaam, persoonlijk naam, persoon naam, klantnaam, volledige naam]
+  French: [nom, personne, nom complet, nom personnel, nom personne, nom propre, nom de personne, prénom]
+  Italian: [nome, nome completo, persona]
+  Greek: [όνομα ασθενούς, όνομα, πρόσωπο, προσωπικό όνομα, όνομα πλήρες, όνομα δικηγόρου, όνομα πελάτη]

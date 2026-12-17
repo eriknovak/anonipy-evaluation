@@ -1,0 +1,8 @@
+check,count,expected,note
+rows shared between splits,,0,no training or tuning split: every model is used as released
+fewest rows per cell,88,,"Greek person names, one variant at one seed"
+fewest seeds per configuration,1,,fit rating at seed 0; every other value is averaged over 3 seeds
+tracked generation and prediction sets,108,108,"one generation and one prediction per new variant, dataset and seed"
+judge calls,188,,"14 of them repeats, 0 failed attempts, 1265598 input and 422264 output tokens"
+rated entities,3428,3428,
+scratch runs,0,,no clause reads a scratch file
