@@ -1,10 +1,10 @@
 """Generate entity substitutes in batches with vLLM, one seed per request.
 
-The default prompt and the reply schema are those of the paper's Ollama path
-(`ollama_label_generator.py`, called with no entity attributes), so a
-regenerated set stays comparable with the paper's. Three other prompts name
-the language of the text, ask in that language, or ask in English in the
-translated prompt's layout (`PROMPTS`). The pure core builds the
+The default prompt is the paper's with the language left out, as on CoNLL-2003,
+and the reply schema is the one of its Ollama path (`ollama_label_generator.py`).
+Three other prompts name the language of the text, as the paper did on
+Synthetic PII, ask in that language, or ask in English in the translated
+prompt's layout (`PROMPTS`). The pure core builds the
 requests and parses the replies; the engine is any callable that turns
 conversations and seeds into replies, and `vllm_engine` builds the vLLM one.
 """
@@ -23,7 +23,7 @@ from src.utils.evaluate import get_true_entities
 # ===============================
 
 SYSTEM_PROMPT = "You are a helpful AI assistant for generating replacements for text entities."
-# the paper's Ollama path passes empty entity attributes, hence the double space
+# with no attributes the paper's script leaves a double space
 USER_PROMPT = "What is a random {attributes} {label} replacement for {text}? Respond only with the replacement."
 # the same request in each language of the test sets: the bracketed type word
 # needs no inflection, so any label fits
@@ -48,9 +48,9 @@ REQUEST_PROMPTS = {
 TRANSLATED_LABELS = {
     "Slovene": {"person": "oseba", "location": "lokacija", "organization": "organizacija"},
 }
-# english: the paper's; named: the paper's with the language of the text before
-# the type; native: in the language of the text; english-request: native's
-# layout in English
+# english: the paper's on CoNLL-2003; named: the paper's on Synthetic PII, with the
+# language of the text before the type; native: in the language of the text;
+# english-request: native's layout in English
 PROMPTS = ("english", "named", "native", "english-request")
 # the Ollama path's Replacement schema, one string field, as a pattern: at most
 # four whitespace characters per gap, since unbounded JSON whitespace let models
@@ -93,7 +93,7 @@ def request_seed(run_seed: int, sentence_index: int, entity_index: int) -> int:
 def substitute_messages(text: str, label: str, language: str = "English", prompt: str = "english") -> List[dict]:
     """Returns the conversation asking for a substitute of one entity.
 
-    English text has no translated prompt: under `native` it gets the paper's.
+    English text has no translated prompt: under `native` it gets the `english` one.
 
     Args:
         text: The entity's text.

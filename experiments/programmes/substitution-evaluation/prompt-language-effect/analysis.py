@@ -33,6 +33,7 @@ from analysis_helpers import (  # noqa: E402
     dataset_fields_rows,
     dataset_statistics_rows,
     dataset_summary_rows,
+    load_runs,
 )
 from create_assets import FULL_WIDTH, Claim, save_figure  # noqa: E402
 from rate_substitute_fit import load_json, load_lines, substitute_rating, substitutes_path  # noqa: E402
@@ -71,6 +72,9 @@ TAILS = (2.5, 97.5)
 
 GREEK = re.compile(r"[Ͱ-Ͽἀ-῿]")
 LATIN = re.compile(r"[A-Za-z]")
+# a reply that repeats its prompt shows whether the language stood before the type
+NAMED_ECHO = re.compile(rf"\brandom,?\s+({'|'.join([*LANGUAGES, 'English'])})\b", re.IGNORECASE)
+UNNAMED_ECHO = re.compile(r"\brandom\s+(person|location|organization|miscellaneous)\b", re.IGNORECASE)
 
 
 # ======================================
@@ -379,6 +383,35 @@ def trait_rows(dataset: str) -> list:
     return rows
 
 
+def paper_prompt_rows() -> list:
+    """Per stored run of the paper, the replies that repeat its prompt with and without the language.
+
+    A Gemma3 run on the multilingual set also gets its English-name share, counted
+    as Q4 counts it, to set beside the same model's share under each prompt.
+    """
+    rows = []
+    for run in load_runs():
+        if "replacements" not in run:
+            continue
+        stored = load_json(REPO_DIR / run["replacements"])
+        row = {
+            "test_set": f"{run['dataset']}/{run['id']}",
+            "dataset": run["dataset"],
+            "framework": run["framework"],
+            "stored_replies": len(stored),
+            "echoes_with_language": sum(bool(NAMED_ECHO.search(reply)) for reply in stored.values()),
+            "echoes_without_language": sum(bool(UNNAMED_ECHO.search(reply)) for reply in stored.values()),
+            "english_name_share": None,
+        }
+        if run["dataset"] == MAIN_DATASET and run["id"] in MODELS:
+            names = english_names(run["id"])
+            persons = [r for r in read_substitutes(MAIN_DATASET, f"{run['id']}-english", SEEDS[0]) if r["is_person"]]
+            replies = [stored[r["original_text"]].strip() for r in persons if r["original_text"] in stored]
+            row["english_name_share"] = sum(reply in names for reply in replies) / len(replies)
+        rows.append(row)
+    return rows
+
+
 # ======================================
 # Judge checks
 # ======================================
@@ -591,6 +624,9 @@ def main():
 
     # the checks read beside them
     save_table(judge_rows(), TABLES_DIR / "judge-checks-by-language.csv")
+
+    # the prompt behind the paper's own runs
+    save_table(paper_prompt_rows(), TABLES_DIR / "paper-prompt-echoes-by-test-set.csv")
 
     # the standard tables
     save_table(clause_reading_rows(), TABLES_DIR / "clause-readings.csv")

@@ -2,7 +2,7 @@ variants:
   gemma3-12b-english:
     round: R1
     parent: substitute-quality-metrics#gemma3-12b-vllm
-    what: Gemma3-12B generates the substitutes under the paper's English prompt, which never names the language; stored substitutes are reused
+    what: Gemma3-12B generates the substitutes under the English prompt that never names the language; stored substitutes are reused
   gemma3-12b-named:
     round: R1
     parent: gemma3-12b-english
@@ -21,7 +21,7 @@ variants:
   gemma3-4b-english:
     round: R1
     parent: substitute-quality-metrics#gemma3-4b-vllm
-    what: Gemma3-4B generates the substitutes under the paper's English prompt, which never names the language; stored substitutes are reused
+    what: Gemma3-4B generates the substitutes under the English prompt that never names the language; stored substitutes are reused
   gemma3-4b-named:
     round: R1
     parent: gemma3-4b-english
@@ -35,7 +35,7 @@ variants:
   qwen3-8b-english:
     round: R1
     parent: substitute-quality-metrics#qwen3-8b
-    what: Qwen3-8B with thinking off generates the substitutes under the paper's English prompt, which never names the language; stored substitutes are reused
+    what: Qwen3-8B with thinking off generates the substitutes under the English prompt that never names the language; stored substitutes are reused
   qwen3-8b-named:
     round: R1
     parent: qwen3-8b-english
@@ -49,7 +49,7 @@ variants:
   olmo2-13b-english:
     round: R1
     parent: substitute-quality-metrics#olmo2-13b
-    what: OLMo 2 13B generates the substitutes under the paper's English prompt, which never names the language; stored substitutes are reused
+    what: OLMo 2 13B generates the substitutes under the English prompt that never names the language; stored substitutes are reused
   olmo2-13b-named:
     round: R1
     parent: olmo2-13b-english
