@@ -1,0 +1,4 @@
+label,entities,sentences,mean_entity_chars
+person,285,199,9.445614035087718
+location,190,129,8.657894736842104
+organization,101,76,12.98019801980198

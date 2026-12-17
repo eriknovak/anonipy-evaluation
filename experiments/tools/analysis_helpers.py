@@ -61,6 +61,12 @@ def record_branch(experiment_dir: Path) -> str:
     return match.group(1)
 
 
+def config_experiment(config_path: Path) -> tuple:
+    """The folder, MLflow experiment and variants file of the experiment a config belongs to."""
+    experiment_dir = Path(config_path).resolve().parents[1]
+    return experiment_dir, f"anonipy-evaluation/{experiment_dir.name}", experiment_dir / "variants.yaml"
+
+
 def copied_digests(raw_dir: Path) -> dict:
     """The SHA-256 of each file listed in a SHA256SUMS file, keyed by its last two path parts."""
     digests = {}

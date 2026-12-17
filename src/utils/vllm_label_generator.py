@@ -1,8 +1,10 @@
 """Generate entity substitutes in batches with vLLM, one seed per request.
 
-The prompt and reply schema are those of the paper's Ollama path
+The default prompt and the reply schema are those of the paper's Ollama path
 (`ollama_label_generator.py`, called with no entity attributes), so a
-regenerated set stays comparable with the paper's. The pure core builds the
+regenerated set stays comparable with the paper's. Three other prompts name
+the language of the text, ask in that language, or ask in English in the
+translated prompt's layout (`PROMPTS`). The pure core builds the
 requests and parses the replies; the engine is any callable that turns
 conversations and seeds into replies, and `vllm_engine` builds the vLLM one.
 """
@@ -23,6 +25,33 @@ from src.utils.evaluate import get_true_entities
 SYSTEM_PROMPT = "You are a helpful AI assistant for generating replacements for text entities."
 # the paper's Ollama path passes empty entity attributes, hence the double space
 USER_PROMPT = "What is a random {attributes} {label} replacement for {text}? Respond only with the replacement."
+# the same request in each language of the test sets: the bracketed type word
+# needs no inflection, so any label fits
+SYSTEM_PROMPTS = {
+    "Slovene": "Si koristen pomočnik z umetno inteligenco za ustvarjanje zamenjav za entitete v besedilu.",
+    "German": "Du bist ein hilfreicher KI-Assistent, der Ersetzungen für Textentitäten erzeugt.",
+    "Dutch": "Je bent een behulpzame AI-assistent die vervangingen voor tekstentiteiten genereert.",
+    "French": "Tu es un assistant IA utile qui génère des remplacements pour des entités textuelles.",
+    "Italian": "Sei un utile assistente IA che genera sostituzioni per entità testuali.",
+    "Greek": "Είσαι ένας χρήσιμος βοηθός τεχνητής νοημοσύνης που δημιουργεί αντικαταστάσεις για οντότητες κειμένου.",
+}
+REQUEST_PROMPTS = {
+    "English": "Suggest a random replacement for: {text} (type: {label}). Respond only with the replacement.",
+    "Slovene": "Predlagaj naključno zamenjavo za: {text} (vrsta: {label}). Odgovori samo z zamenjavo.",
+    "German": "Schlage einen zufälligen Ersatz vor für: {text} (Typ: {label}). Antworte nur mit dem Ersatz.",
+    "Dutch": "Bedenk een willekeurige vervanging voor: {text} (type: {label}). Antwoord alleen met de vervanging.",
+    "French": "Propose un remplacement aléatoire pour : {text} (type : {label}). Réponds uniquement avec le remplacement.",
+    "Italian": "Suggerisci una sostituzione casuale per: {text} (tipo: {label}). Rispondi solo con la sostituzione.",
+    "Greek": "Πρότεινε μια τυχαία αντικατάσταση για: {text} (τύπος: {label}). Απάντησε μόνο με την αντικατάσταση.",
+}
+# SSJ500k labels its Slovene text with English type words
+TRANSLATED_LABELS = {
+    "Slovene": {"person": "oseba", "location": "lokacija", "organization": "organizacija"},
+}
+# english: the paper's; named: the paper's with the language of the text before
+# the type; native: in the language of the text; english-request: native's
+# layout in English
+PROMPTS = ("english", "named", "native", "english-request")
 # the Ollama path's Replacement schema, one string field, as a pattern: at most
 # four whitespace characters per gap, since unbounded JSON whitespace let models
 # loop until the token limit, and forbidding it distorted their tokens
@@ -61,12 +90,40 @@ def request_seed(run_seed: int, sentence_index: int, entity_index: int) -> int:
     return int.from_bytes(digest[:SEED_BYTES], "big") & SEED_MASK
 
 
-def substitute_messages(text: str, label: str) -> List[dict]:
-    """Returns the paper's conversation asking for a substitute of one entity."""
-    return [
-        {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": USER_PROMPT.format(attributes="", text=text, label=label)},
-    ]
+def substitute_messages(text: str, label: str, language: str = "English", prompt: str = "english") -> List[dict]:
+    """Returns the conversation asking for a substitute of one entity.
+
+    English text has no translated prompt: under `native` it gets the paper's.
+
+    Args:
+        text: The entity's text.
+        label: The entity's type, as the dataset words it.
+        language: The language of the text the entity comes from, such as "Slovene".
+        prompt: One of `PROMPTS`.
+
+    Returns:
+        The system and the user message.
+
+    Raises:
+        ValueError: If the prompt is unknown or has no translation into the language.
+    """
+
+    if prompt not in PROMPTS:
+        raise ValueError(f"prompt {prompt!r} is not one of {PROMPTS}")
+    if prompt == "native" and language not in REQUEST_PROMPTS:
+        raise ValueError(f"the prompt has no translation into {language!r}")
+
+    # fill the prompt
+    system, user = SYSTEM_PROMPT, USER_PROMPT.format(attributes="", text=text, label=label)
+    if prompt == "named":
+        user = USER_PROMPT.format(attributes=language, text=text, label=label)
+    elif prompt == "english-request":
+        user = REQUEST_PROMPTS["English"].format(text=text, label=label)
+    elif prompt == "native" and language != "English":
+        translated = TRANSLATED_LABELS.get(language, {}).get(label, label)
+        system, user = SYSTEM_PROMPTS[language], REQUEST_PROMPTS[language].format(text=text, label=translated)
+
+    return [{"role": "system", "content": system}, {"role": "user", "content": user}]
 
 
 def split_reply(text: str) -> Tuple[str, str, bool]:
@@ -139,13 +196,16 @@ def substitute_requests(test_set: Sequence[dict], run_seed: int) -> List[dict]:
 # ===============================
 
 
-def generate_substitutes(test_set: Sequence[dict], engine: Engine, run_seed: int) -> List[dict]:
+def generate_substitutes(
+    test_set: Sequence[dict], engine: Engine, run_seed: int, prompt: str = "english"
+) -> List[dict]:
     """Generates one substitute per entity span of a test set.
 
     Args:
-        test_set: GLiNER examples, each with its tokens and its entities as token spans.
+        test_set: GLiNER examples, each with its tokens, its entities as token spans and its language.
         engine: Turns a list of conversations and their seeds into one reply each.
         run_seed: The generation's seed; each request's seed derives from it.
+        prompt: The prompt to ask with, one of `PROMPTS`.
 
     Returns:
         One record per request, in test-set order: the request, the substitute,
@@ -154,7 +214,10 @@ def generate_substitutes(test_set: Sequence[dict], engine: Engine, run_seed: int
     """
 
     requests = substitute_requests(test_set, run_seed)
-    conversations = [substitute_messages(r["original_text"], r["label"]) for r in requests]
+    conversations = [
+        substitute_messages(r["original_text"], r["label"], test_set[r["sentence_index"]]["language"], prompt)
+        for r in requests
+    ]
     replies = engine(conversations, [r["seed"] for r in requests])
 
     substitutes = []

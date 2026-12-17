@@ -32,6 +32,7 @@ The paper scores how plausibly locally run language models replace named entitie
   - **Standing**: in part, [fixed-scoring-significance:F1], [fixed-scoring-significance:F2], [substitute-quality-metrics:F1], [substitute-quality-metrics:F3], [paper-table-copy-charge:F1], [paper-table-copy-charge:F2]
 - **Evaluation validity**: how much the scoring and the language of the text move the scores — [fixed-scoring-significance:Q2], [fixed-scoring-significance:Q3], [fixed-scoring-significance:Q4], [new-models-substitution:Q1], [substitute-quality-metrics:H1], [substitute-quality-metrics:Q1], [substitute-quality-metrics:Q2], [paper-table-copy-charge:Q2], [paper-table-copy-charge:Q3]
   - **Standing**: in part, [fixed-scoring-significance:F4], [fixed-scoring-significance:F5], [fixed-scoring-significance:F6], [new-models-substitution:F3], [substitute-quality-metrics:F2], [substitute-quality-metrics:F7], [paper-table-copy-charge:F3], [paper-table-copy-charge:F4]
+- **Prompt language**: whether a prompt in the language of the text gives better substitutes than the paper's English prompt — [prompt-language-effect:Q1], [prompt-language-effect:Q2], [prompt-language-effect:Q3], [prompt-language-effect:Q4]
 
 ## Open
 

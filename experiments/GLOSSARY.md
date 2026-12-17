@@ -24,6 +24,8 @@ term; never remove one a record still uses.
 - **Recall@k** (R@k): the share of correct items found within the top k.
 - **Accuracy**: the share of all decisions that are correct; misleading when classes are imbalanced.
 - **Cohen's κ** (κ, kappa): agreement between two raters beyond what chance would give; 1 is full agreement, 0 chance level, below 0 worse than chance.
+- **Fit rating**: the rating from 1 to 5 a blind judge model gives a substitute for how well it fits its sentence: right kind of entity, natural in that language, grammatical; higher is better.
+- **English-name share**: the share of person substitutes in non-English text found among the names the same model gives for English text under the English prompt; higher means more English names in other languages.
 - **Seconds per substitute**: the wall-clock time a model takes to generate all substitutes of one test set in one batch, divided by their number, with model loading left out.
 
 ## Statistics

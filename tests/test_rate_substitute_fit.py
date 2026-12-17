@@ -1,0 +1,120 @@
+import sys
+from pathlib import Path
+
+import pytest
+
+PROGRAMME_DIR = Path(__file__).resolve().parents[1] / "experiments" / "programmes" / "substitution-evaluation"
+sys.path.insert(0, str(PROGRAMME_DIR / "prompt-language-effect"))
+
+from rate_substitute_fit import (  # noqa: E402
+    batch_gaps,
+    build_gaps,
+    parse_ratings,
+    rating_request,
+    repeated_batches,
+    shuffled_candidates,
+    split_at_entity,
+    substitute_rating,
+)
+
+EXAMPLE = {
+    "text": "Ana Novak (Bled) kliče.",
+    "tokenized_text": ["Ana", "Novak", "(", "Bled", ")", "kliče", "."],
+    "ner": [[0, 1, "ime"], [3, 3, "mesto"]],
+    "language": "Slovene",
+}
+PERSONS = {"Slovene": ["ime"]}
+
+
+def record(entity_index, start, end, source, label, substitute):
+    return {
+        "sentence_index": 0,
+        "entity_index": entity_index,
+        "start_index": start,
+        "end_index": end,
+        "original_text": source,
+        "label": label,
+        "generated_text": substitute,
+    }
+
+
+def example_gaps():
+    substitutes = {
+        "gemma-english": [record(0, 0, 1, "Ana Novak", "ime", "Eleanor Vance"), record(1, 3, 3, "Bled", "mesto", "Bled")],
+        "gemma-native": [record(0, 0, 1, "Ana Novak", "ime", "Maja Kos"), record(1, 3, 3, "Bled", "mesto", "Kranj")],
+        "qwen-native": [record(0, 0, 1, "Ana Novak", "ime", "Maja  Kos"), record(1, 3, 3, "Bled", "mesto", " ")],
+    }
+    return build_gaps("toy", [EXAMPLE], substitutes, PERSONS, ["Mary Smith", "Bob"])
+
+
+def test_split_at_entity_cuts_the_text_at_the_entitys_own_place():
+    assert split_at_entity(EXAMPLE, 3, 3) == ("Ana Novak (", "Bled", ") kliče.")
+
+
+def test_the_original_is_shown_as_the_sentence_writes_it_and_a_respaced_copy_is_not():
+    example = {"text": "Popust 60% velja.", "tokenized_text": ["Popust", "60", "%", "velja", "."], "language": "Slovene"}
+    substitutes = {"a": [record(0, 1, 2, "60 %", "delež", "60%")], "b": [record(0, 1, 2, "60 %", "delež", "45 %")]}
+
+    (gap,) = build_gaps("toy", [example], substitutes, PERSONS, [])
+
+    assert gap["candidates"] == ["45 %", "60%"] and gap["original"] == "60%"
+    assert substitute_rating("60 %", "60%", {"60%": 5, "45 %": 4}) == 1
+
+
+def test_a_gap_holds_each_distinct_substitute_once_with_the_original_and_an_english_name():
+    person, city = example_gaps()
+
+    assert person["candidates"] == ["Ana Novak", "Eleanor Vance", "Maja Kos", "Mary Smith"]
+    assert person["english_name"] == "Mary Smith"
+    # the copied and the empty substitute are rated by rule, so the judge never sees them
+    assert city["candidates"] == ["Bled", "Kranj"] and city["english_name"] is None
+
+
+def test_rating_request_names_no_variant_and_hides_the_source():
+    person, _ = example_gaps()
+
+    message = rating_request([person], order=0)
+
+    assert "Sentence: [GAP] (Bled) kliče." in message
+    assert not any(word in message for word in ("gemma", "qwen", "native", "english"))
+
+
+def test_parse_ratings_maps_each_letter_back_to_its_candidate():
+    person, _ = example_gaps()
+
+    (ratings,) = parse_ratings({"tasks": [{"number": 1, "ratings": "A1 B2 C3 D4"}]}, [person], order=1)
+
+    assert ratings == dict(zip(shuffled_candidates(person, 1), [1, 2, 3, 4]))
+
+
+@pytest.mark.parametrize("line", ["A1 B2 C3", "A1 B2 C3 C4", "A1 B2 C3 D6"])
+def test_parse_ratings_rejects_a_missing_repeated_or_out_of_range_rating(line):
+    person, _ = example_gaps()
+    with pytest.raises(ValueError, match="task 1"):
+        parse_ratings({"tasks": [{"number": 1, "ratings": line}]}, [person], order=0)
+
+
+def test_a_near_copy_and_an_empty_substitute_rate_lowest():
+    ratings = {"Maja Kos": 5}
+    assert substitute_rating("Ana Novak", "Maja  Kos", ratings) == 5
+    assert substitute_rating("Ana Novak", "ana novak", ratings) == 1
+    assert substitute_rating("Ana Novak", " ", ratings) == 1
+
+
+def test_batch_gaps_never_puts_two_gaps_of_one_sentence_in_a_call():
+    gaps = [{"dataset": "toy", "language": "Slovene", "sentence_index": i // 3} for i in range(12)]
+
+    batches = batch_gaps(gaps, size=4)
+
+    # three gaps per sentence need three calls, however large a call may be
+    for batches in (batches, batch_gaps(gaps, size=12)):
+        assert all(len({gap["sentence_index"] for gap in batch}) == len(batch) for batch in batches)
+        assert sum(map(len, batches)) == 12
+
+
+def test_repeated_batches_cover_every_language():
+    batches = [[{"dataset": "toy", "language": language, "call": i}] for language in ("Slovene", "Greek") for i in range(5)]
+
+    repeated = repeated_batches(batches, per_group=2)
+
+    assert [batch[0]["language"] for batch in repeated] == ["Slovene", "Slovene", "Greek", "Greek"]

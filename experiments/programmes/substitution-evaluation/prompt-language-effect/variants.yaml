@@ -1,0 +1,62 @@
+variants:
+  gemma3-12b-english:
+    round: R1
+    parent: substitute-quality-metrics#gemma3-12b-vllm
+    what: Gemma3-12B generates the substitutes under the paper's English prompt, which never names the language; stored substitutes are reused
+  gemma3-12b-named:
+    round: R1
+    parent: gemma3-12b-english
+    what: Gemma3-12B gets the English prompt with the language of the text named before the entity type
+    changes: {prompt: English naming the language}
+  gemma3-12b-native:
+    round: R1
+    parent: gemma3-12b-english
+    what: Gemma3-12B gets the whole prompt written in the language of the text
+    changes: {prompt: translated into the language of the text}
+  gemma3-12b-english-request:
+    round: R1
+    parent: gemma3-12b-english
+    what: Gemma3-12B gets an English prompt in the layout and request form of the translated one
+    changes: {prompt: English request form}
+  gemma3-4b-english:
+    round: R1
+    parent: substitute-quality-metrics#gemma3-4b-vllm
+    what: Gemma3-4B generates the substitutes under the paper's English prompt, which never names the language; stored substitutes are reused
+  gemma3-4b-named:
+    round: R1
+    parent: gemma3-4b-english
+    what: Gemma3-4B gets the English prompt with the language of the text named before the entity type
+    changes: {prompt: English naming the language}
+  gemma3-4b-native:
+    round: R1
+    parent: gemma3-4b-english
+    what: Gemma3-4B gets the whole prompt written in the language of the text
+    changes: {prompt: translated into the language of the text}
+  qwen3-8b-english:
+    round: R1
+    parent: substitute-quality-metrics#qwen3-8b
+    what: Qwen3-8B with thinking off generates the substitutes under the paper's English prompt, which never names the language; stored substitutes are reused
+  qwen3-8b-named:
+    round: R1
+    parent: qwen3-8b-english
+    what: Qwen3-8B with thinking off gets the English prompt with the language of the text named before the entity type
+    changes: {prompt: English naming the language}
+  qwen3-8b-native:
+    round: R1
+    parent: qwen3-8b-english
+    what: Qwen3-8B with thinking off gets the whole prompt written in the language of the text
+    changes: {prompt: translated into the language of the text}
+  olmo2-13b-english:
+    round: R1
+    parent: substitute-quality-metrics#olmo2-13b
+    what: OLMo 2 13B generates the substitutes under the paper's English prompt, which never names the language; stored substitutes are reused
+  olmo2-13b-named:
+    round: R1
+    parent: olmo2-13b-english
+    what: OLMo 2 13B gets the English prompt with the language of the text named before the entity type
+    changes: {prompt: English naming the language}
+  olmo2-13b-native:
+    round: R1
+    parent: olmo2-13b-english
+    what: OLMo 2 13B gets the whole prompt written in the language of the text
+    changes: {prompt: translated into the language of the text}
