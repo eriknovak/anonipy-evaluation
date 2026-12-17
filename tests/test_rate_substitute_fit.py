@@ -47,6 +47,20 @@ def example_gaps():
     return build_gaps("toy", [EXAMPLE], substitutes, PERSONS, ["Mary Smith", "Bob"])
 
 
+def test_grouped_gaps_hold_only_their_groups_substitutes_and_share_the_references():
+    substitutes = {
+        "a": [record(0, 0, 1, "Ana Novak", "ime", "Mary Smith")],
+        "b": [record(0, 0, 1, "Ana Novak", "ime", "Maja Kos")],
+    }
+
+    one, two = build_gaps("toy", [EXAMPLE], substitutes, PERSONS, ["Mary Smith", "Jane Roe"], {"1": ["a"], "2": ["b"]})
+
+    # the English name is one that no group's model gave, so both groups show the same
+    assert one["candidates"] == ["Ana Novak", "Jane Roe", "Mary Smith"]
+    assert two["candidates"] == ["Ana Novak", "Jane Roe", "Maja Kos"]
+    assert all(len({gap["group"] for gap in batch}) == 1 for batch in batch_gaps([one, two], size=20))
+
+
 def test_split_at_entity_cuts_the_text_at_the_entitys_own_place():
     assert split_at_entity(EXAMPLE, 3, 3) == ("Ana Novak (", "Bled", ") kliče.")
 

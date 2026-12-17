@@ -10,7 +10,7 @@
 # attempts: the tries a call gets before the run stops; a rerun resumes
 # seed: the substitutes' run seed that is rated
 # run_map: the generation run map, which names each generated variant's files
-# stored_english: the earlier experiments' substitutes under the English prompt,
+# stored_substitutes: the earlier experiments' substitutes under the English prompt,
 #   by dataset; {variant} is the name in `stored_variants`
 # ratings: the output file template, filled with the tier and the candidate order
 # person_labels: the type words that name a person, per language; names of
@@ -26,7 +26,7 @@ timeout_seconds: 900
 seed: 0
 
 run_map: configs/ablation-prompt-language.yaml
-stored_english:
+stored_substitutes:
   synthetic-pii: data/experiments/new-models-substitution/generations/tracked/synthetic-pii/{variant}/seed{seed}-substitutes.jsonl
   ssj500k: data/experiments/substitute-quality-metrics/generations/tracked/ssj500k/{variant}/seed{seed}-substitutes.jsonl
 stored_variants:

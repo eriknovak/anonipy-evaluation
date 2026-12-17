@@ -90,7 +90,8 @@ def model_weights(model: str) -> tuple:
     """
     # find the snapshot by its config: a repo may hold weight copies left undownloaded
     snapshot = Path(snapshot_download(model, local_files_only=True, allow_patterns=["config.json"]))
-    size = sum(path.stat().st_size for path in snapshot.glob("*.safetensors"))
+    files = list(snapshot.glob("*.safetensors")) or list(snapshot.glob("pytorch_model*.bin"))
+    size = sum(path.stat().st_size for path in files)
     return snapshot.name, size / BYTES_PER_GIGABYTE
 
 

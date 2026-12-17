@@ -1,0 +1,129 @@
+variants:
+  llama3-8b-named:
+    round: R1
+    what: Llama3-8B gets the English prompt that names the language of the text, the paper's prompt on Synthetic PII
+  llama3-8b-native:
+    round: R1
+    parent: llama3-8b-named
+    what: Llama3-8B gets the whole prompt written in the language of the text
+    changes: {prompt: translated into the language of the text}
+  qwen2-5-14b-named:
+    round: R1
+    what: Qwen2.5-14B gets the English prompt that names the language of the text, the paper's prompt on Synthetic PII
+  qwen2-5-14b-native:
+    round: R1
+    parent: qwen2-5-14b-named
+    what: Qwen2.5-14B gets the whole prompt written in the language of the text
+    changes: {prompt: translated into the language of the text}
+  llama3-3-70b-named:
+    round: R1
+    what: Llama3.3-70B in 8-bit weights gets the English prompt that names the language of the text, the paper's prompt on Synthetic PII
+  llama3-3-70b-native:
+    round: R1
+    parent: llama3-3-70b-named
+    what: Llama3.3-70B in 8-bit weights gets the whole prompt written in the language of the text
+    changes: {prompt: translated into the language of the text}
+  qwen2-5-7b-named:
+    round: R1
+    what: Qwen2.5-7B gets the English prompt that names the language of the text, the paper's prompt on Synthetic PII
+  qwen2-5-7b-native:
+    round: R1
+    parent: qwen2-5-7b-named
+    what: Qwen2.5-7B gets the whole prompt written in the language of the text
+    changes: {prompt: translated into the language of the text}
+  olmo2-7b-named:
+    round: R1
+    what: OLMo 2 7B gets the English prompt that names the language of the text, the paper's prompt on Synthetic PII
+  olmo2-7b-native:
+    round: R1
+    parent: olmo2-7b-named
+    what: OLMo 2 7B gets the whole prompt written in the language of the text
+    changes: {prompt: translated into the language of the text}
+  llama3-1-8b-named:
+    round: R1
+    what: Llama3.1-8B gets the English prompt that names the language of the text, the paper's prompt on Synthetic PII
+  llama3-1-8b-native:
+    round: R1
+    parent: llama3-1-8b-named
+    what: Llama3.1-8B gets the whole prompt written in the language of the text
+    changes: {prompt: translated into the language of the text}
+  llama3-2-3b-named:
+    round: R1
+    what: Llama3.2-3B gets the English prompt that names the language of the text, the paper's prompt on Synthetic PII
+  llama3-2-3b-native:
+    round: R1
+    parent: llama3-2-3b-named
+    what: Llama3.2-3B gets the whole prompt written in the language of the text
+    changes: {prompt: translated into the language of the text}
+  dolphin3-8b-named:
+    round: R1
+    what: Dolphin3-8B gets the English prompt that names the language of the text, the paper's prompt on Synthetic PII
+  dolphin3-8b-native:
+    round: R1
+    parent: dolphin3-8b-named
+    what: Dolphin3-8B gets the whole prompt written in the language of the text
+    changes: {prompt: translated into the language of the text}
+  deepseek-r1-8b-named:
+    round: R1
+    what: DeepSeek-R1-8B with reasoning on gets the English prompt that names the language of the text, the paper's prompt on Synthetic PII
+  deepseek-r1-8b-native:
+    round: R1
+    parent: deepseek-r1-8b-named
+    what: DeepSeek-R1-8B with reasoning on gets the whole prompt written in the language of the text
+    changes: {prompt: translated into the language of the text}
+  mistral-openorca-7b-named:
+    round: R1
+    what: Mistral-OpenOrca-7B gets the English prompt that names the language of the text, the paper's prompt on Synthetic PII
+  mistral-openorca-7b-native:
+    round: R1
+    parent: mistral-openorca-7b-named
+    what: Mistral-OpenOrca-7B gets the whole prompt written in the language of the text
+    changes: {prompt: translated into the language of the text}
+  llama3-2-1b-named:
+    round: R1
+    what: Llama3.2-1B gets the English prompt that names the language of the text, the paper's prompt on Synthetic PII
+  llama3-2-1b-native:
+    round: R1
+    parent: llama3-2-1b-named
+    what: Llama3.2-1B gets the whole prompt written in the language of the text
+    changes: {prompt: translated into the language of the text}
+  phi4-14b-named:
+    round: R1
+    what: Phi4-14B gets the English prompt that names the language of the text, the paper's prompt on Synthetic PII
+  phi4-14b-native:
+    round: R1
+    parent: phi4-14b-named
+    what: Phi4-14B gets the whole prompt written in the language of the text
+    changes: {prompt: translated into the language of the text}
+  smollm2-1-7b-named:
+    round: R1
+    what: SmolLM2-1.7B gets the English prompt that names the language of the text, the paper's prompt on Synthetic PII
+  smollm2-1-7b-native:
+    round: R1
+    parent: smollm2-1-7b-named
+    what: SmolLM2-1.7B gets the whole prompt written in the language of the text
+    changes: {prompt: translated into the language of the text}
+  mistral-7b-named:
+    round: R1
+    what: Mistral-7B gets the English prompt that names the language of the text, the paper's prompt on Synthetic PII
+  mistral-7b-native:
+    round: R1
+    parent: mistral-7b-named
+    what: Mistral-7B gets the whole prompt written in the language of the text
+    changes: {prompt: translated into the language of the text}
+  smollm2-360m-named:
+    round: R1
+    what: SmolLM2-360M gets the English prompt that names the language of the text, the paper's prompt on Synthetic PII
+  smollm2-360m-native:
+    round: R1
+    parent: smollm2-360m-named
+    what: SmolLM2-360M gets the whole prompt written in the language of the text
+    changes: {prompt: translated into the language of the text}
+  smollm2-135m-named:
+    round: R1
+    what: SmolLM2-135M gets the English prompt that names the language of the text, the paper's prompt on Synthetic PII
+  smollm2-135m-native:
+    round: R1
+    parent: smollm2-135m-named
+    what: SmolLM2-135M gets the whole prompt written in the language of the text
+    changes: {prompt: translated into the language of the text}

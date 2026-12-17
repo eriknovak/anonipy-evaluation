@@ -72,3 +72,19 @@ def test_the_prompt_experiment_changes_only_the_prompt_of_each_model():
         prompt = settings.pop("prompt")
         assert prompt in PROMPTS and name.endswith(f"-{prompt}")
         assert settings == earlier_settings[settings["model"]]
+
+
+def test_the_paper_models_differ_only_in_the_prompt_and_every_one_is_rated_in_one_group():
+    configs = EXPERIMENT_DIR.parent / "prompt-language-paper-models" / "configs"
+    run_map = yaml.safe_load((configs / "ablation-translated-prompt.yaml").read_text(encoding="utf8"))
+    judge = yaml.safe_load((configs / "judge-substitute-fit.yaml").read_text(encoding="utf8"))
+    declared = yaml.safe_load((configs.parent / "variants.yaml").read_text(encoding="utf8"))["variants"]
+    parent = yaml.safe_load((PROMPT_DIR / "configs" / "ablation-prompt-language.yaml").read_text(encoding="utf8"))
+
+    assert run_map["generation"] == parent["generation"]
+    assert list(run_map["variants"]) == list(declared)
+    for name in (n for n in declared if n.endswith("-named")):
+        named, native = run_map["variants"][name], run_map["variants"][name.replace("-named", "-native")]
+        assert {**named, "prompt": "native"} == native and named["prompt"] == "named"
+    rated = [v for members in judge["groups"].values() for v in members if v not in judge["stored_variants"]]
+    assert sorted(rated) == sorted(declared)

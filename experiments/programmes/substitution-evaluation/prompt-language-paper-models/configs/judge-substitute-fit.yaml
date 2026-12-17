@@ -1,0 +1,75 @@
+# The judge of the 16 models' substitutes (D3, D6), read by
+# prompt-language-effect/rate_substitute_fit.py, whose own config explains the
+# keys. The judge, its effort and the call size are that experiment's, unchanged.
+#
+# stored_substitutes, stored_variants: Gemma3-12B's substitutes from that
+#   experiment, which join both groups to compare their scales
+# groups: the variants rated together in one call, the models dealt by turns
+#   down the paper's ranking
+
+model: claude-opus-5-5
+effort: high
+gaps_per_call: 20
+repeat_calls: 2
+workers: 4
+attempts: 3
+timeout_seconds: 900
+seed: 0
+
+run_map: configs/ablation-translated-prompt.yaml
+stored_substitutes:
+  synthetic-pii: data/experiments/prompt-language-effect/generations/tracked/synthetic-pii/{variant}/seed{seed}-substitutes.jsonl
+  ssj500k: data/experiments/prompt-language-effect/generations/tracked/ssj500k/{variant}/seed{seed}-substitutes.jsonl
+stored_variants:
+  gemma3-12b-named: gemma3-12b-named
+  gemma3-12b-native: gemma3-12b-native
+ratings: data/experiments/prompt-language-paper-models/ratings/{tier}/order{order}.jsonl
+
+groups:
+  "1":
+    - gemma3-12b-named
+    - gemma3-12b-native
+    - llama3-8b-named
+    - llama3-8b-native
+    - llama3-3-70b-named
+    - llama3-3-70b-native
+    - olmo2-7b-named
+    - olmo2-7b-native
+    - llama3-2-3b-named
+    - llama3-2-3b-native
+    - deepseek-r1-8b-named
+    - deepseek-r1-8b-native
+    - llama3-2-1b-named
+    - llama3-2-1b-native
+    - smollm2-1-7b-named
+    - smollm2-1-7b-native
+    - smollm2-360m-named
+    - smollm2-360m-native
+  "2":
+    - gemma3-12b-named
+    - gemma3-12b-native
+    - qwen2-5-14b-named
+    - qwen2-5-14b-native
+    - qwen2-5-7b-named
+    - qwen2-5-7b-native
+    - llama3-1-8b-named
+    - llama3-1-8b-native
+    - dolphin3-8b-named
+    - dolphin3-8b-native
+    - mistral-openorca-7b-named
+    - mistral-openorca-7b-native
+    - phi4-14b-named
+    - phi4-14b-native
+    - mistral-7b-named
+    - mistral-7b-native
+    - smollm2-135m-named
+    - smollm2-135m-native
+
+person_labels:
+  English: [person, name, person name, patient name, attorney name, personal name]
+  Slovene: [person, osebno ime, ime, oseba, ime zdravnika, priimek, ime osebe, ime in priimek]
+  German: [name, person, patient, personenname, patientenname, arztname, personennamen, person name]
+  Dutch: [persoon, naam, patiëntnaam, persoonlijke naam, patiënt naam, arts naam, artsnaam, persoonlijk naam, persoon naam, klantnaam, volledige naam]
+  French: [nom, personne, nom complet, nom personnel, nom personne, nom propre, nom de personne, prénom]
+  Italian: [nome, nome completo, persona]
+  Greek: [όνομα ασθενούς, όνομα, πρόσωπο, προσωπικό όνομα, όνομα πλήρες, όνομα δικηγόρου, όνομα πελάτη]
