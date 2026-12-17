@@ -8,7 +8,8 @@ the source and an empty reply are not shown: they rate 1 by rule (D2).
 
 The calls go through `claude -p` with no tools, project instructions, memory or
 plugins loaded. Each call's ratings are saved as it returns, so a rerun of the
-same command resumes after a stop, such as the plan's usage limit.
+same command resumes after a stop, such as the plan's usage limit. A call the
+model's safety filter declines is not asked again: it is saved without ratings.
 
 Args:
     --config    the judge config of another experiment, whose variants.yaml and run map
@@ -66,6 +67,8 @@ LOWEST, HIGHEST = 1, 5
 ORDERS = (0, 1)
 # a titled reference name would be rated for its title
 TITLE = re.compile(r"^(dr|mr|mrs|ms|prof)\b", re.IGNORECASE)
+# more declined calls than this share of all calls stop the run
+DECLINED_LIMIT = 0.05
 RATING = re.compile(r"([A-Z])\s*[:=]?\s*(\d+)")
 
 SYSTEM_PROMPT = """You rate candidate texts for a gap in a sentence. Each task gives the language of a sentence, the sentence with one entity replaced by [GAP], the type of the missing entity as a short label, and lettered candidates.
@@ -336,12 +339,17 @@ def ask_claude(message: str, model: str, effort: str, timeout: int) -> dict:
 
 
 def rate_batch(batch: Sequence[dict], order: int, config: dict) -> dict:
-    """Rates one call's gaps, asking again when a call fails or its reply is malformed."""
+    """Rates one call's gaps, asking again when a call fails or its reply is malformed.
+
+    A declined call, whose reply holds no task at all, is returned without gaps.
+    """
     message, failures = rating_request(batch, order), []
     for _ in range(config["attempts"]):
         try:
             result = ask_claude(message, config["model"], config["effort"], config["timeout_seconds"])
-            rated = parse_ratings(result["structured_output"], batch, order)
+            # the safety filter stopped the reply, so the same call is not sent again
+            is_declined = result["structured_output"]["tasks"] == []
+            rated = [] if is_declined else parse_ratings(result["structured_output"], batch, order)
             usage = result["usage"]
         except (RuntimeError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as error:
             failures.append(f"{type(error).__name__}: {error}")
@@ -490,13 +498,18 @@ def main(args):
         # rate the calls side by side, saving each one as it returns
         for path in paths.values():
             path.parent.mkdir(parents=True, exist_ok=True)
+        declined = 0
         with ThreadPoolExecutor(config["workers"]) as pool:
             calls = {pool.submit(rate_batch, batch, order, config): (order, batch) for order, batch in todo}
             try:
                 for call in tqdm(as_completed(calls), total=len(calls), desc="rating calls"):
                     order, batch = calls[call]
+                    rated_call = call.result()
                     with open(paths[order], "a", encoding="utf8") as f:
-                        f.write(json.dumps({"key": batch_key(batch), **call.result()}, ensure_ascii=False) + "\n")
+                        f.write(json.dumps({"key": batch_key(batch), **rated_call}, ensure_ascii=False) + "\n")
+                    declined += not rated_call["gaps"]
+                    if declined > DECLINED_LIMIT * len(calls):
+                        raise RuntimeError(f"the judge declined {declined} of {len(calls)} calls")
             except BaseException:
                 # drop the queued calls on any stop, an interrupt included
                 pool.shutdown(wait=False, cancel_futures=True)
@@ -509,6 +522,7 @@ def main(args):
             {
                 "calls": len(lines),
                 "failed_attempts": sum(len(line["failed_attempts"]) for line in lines),
+                "declined_calls": sum(not line["gaps"] for line in lines),
                 **{key: sum(line[key] for line in lines) for key in ("input_tokens", "output_tokens", "list_price_usd")},
             }
         )
