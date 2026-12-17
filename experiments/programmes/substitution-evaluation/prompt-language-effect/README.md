@@ -8,7 +8,7 @@ base_commit: dba12d5
 status: concluded
 kind:
 ticket:
-pr:
+pr: https://github.com/eriknovak/anonipy-evaluation/pull/6
 mlflow: http://localhost:5050/#/experiments/5
 builds_on: [new-models-substitution, substitute-quality-metrics]
 varies: []
