@@ -5,11 +5,11 @@ short: Translated prompt, 16 models
 category: methods
 branch: exp/prompt-language-paper-models
 base_commit: ab870c9
-status: draft
+status: running
 kind:
 ticket:
 pr:
-mlflow:
+mlflow: http://localhost:5050/#/experiments/6
 builds_on: [prompt-language-effect, paper-table-copy-charge]
 varies: []
 uses: []
@@ -56,7 +56,7 @@ concluded:
 - **Tests**: Whether the mixed result of four models holds across the paper's other 16, before the paper says anything general about translated prompts.
 - **Clauses**: Q1, Q2, Q3, Q4
 - **Budget**: 6 GPU hours on one GPU of the lab server, never GPU 5, and about 380 Claude Opus calls on the user's Claude plan; the judge stops at the plan's usage limit and resumes where it left off.
-- **Pre-registered at**:
+- **Pre-registered at**: 3391ce4
 - **Closed**:
 
 ## Design
