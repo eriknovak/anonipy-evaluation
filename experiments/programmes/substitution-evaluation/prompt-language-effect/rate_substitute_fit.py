@@ -9,7 +9,8 @@ the source and an empty reply are not shown: they rate 1 by rule (D2).
 The calls go through `claude -p` with no tools, project instructions, memory or
 plugins loaded. Each call's ratings are saved as it returns, so a rerun of the
 same command resumes after a stop, such as the plan's usage limit. A call the
-model's safety filter declines is not asked again: it is saved without ratings.
+model's safety filter declines, with an empty reply or one another model
+finished, is not asked again: it is saved without ratings.
 
 Args:
     --config    the judge config of another experiment, whose variants.yaml and run map
@@ -333,22 +334,21 @@ def ask_claude(message: str, model: str, effort: str, timeout: int) -> dict:
         raise RuntimeError(f"claude exited {done.returncode}: {(done.stdout or done.stderr)[:500]}") from None
     if result.get("is_error") or "structured_output" not in result:
         raise RuntimeError(f"claude returned no ratings: {str(result.get('result'))[:500]}")
-    if set(result["modelUsage"]) != {model}:
-        raise RuntimeError(f"claude answered with {sorted(result['modelUsage'])}, not {model} alone")
     return result
 
 
 def rate_batch(batch: Sequence[dict], order: int, config: dict) -> dict:
     """Rates one call's gaps, asking again when a call fails or its reply is malformed.
 
-    A declined call, whose reply holds no task at all, is returned without gaps.
+    A declined call is returned without gaps: one whose reply holds no task at
+    all, or that another model answered in part.
     """
     message, failures = rating_request(batch, order), []
     for _ in range(config["attempts"]):
         try:
             result = ask_claude(message, config["model"], config["effort"], config["timeout_seconds"])
-            # the safety filter stopped the reply, so the same call is not sent again
-            is_declined = result["structured_output"]["tasks"] == []
+            # the safety filter stopped the reply or passed it on, so it is not sent again
+            is_declined = set(result["modelUsage"]) != {config["model"]} or result["structured_output"]["tasks"] == []
             rated = [] if is_declined else parse_ratings(result["structured_output"], batch, order)
             usage = result["usage"]
         except (RuntimeError, ValueError, KeyError, TypeError, subprocess.TimeoutExpired) as error:

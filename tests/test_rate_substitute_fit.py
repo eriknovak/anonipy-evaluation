@@ -110,13 +110,18 @@ def test_parse_ratings_rejects_a_missing_repeated_or_out_of_range_rating(line):
         parse_ratings({"tasks": [{"number": 1, "ratings": line}]}, [person], order=0)
 
 
-def test_a_declined_call_is_kept_without_ratings_and_not_asked_again(monkeypatch):
+@pytest.mark.parametrize(
+    "models, tasks",
+    [(["toy"], []), (["older-toy", "toy"], [{"number": 1, "ratings": "A3 B3 C3 D3"}, {"number": 2, "ratings": "A3 B3 C3"}])],
+)
+def test_a_declined_call_is_kept_without_ratings_and_not_asked_again(monkeypatch, models, tasks):
     usage = dict.fromkeys(["input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens"], 1)
     asked = []
 
     def declined_reply(*call):
         asked.append(call)
-        return {"structured_output": {"tasks": []}, "usage": usage, "total_cost_usd": 0.1}
+        reply = {"structured_output": {"tasks": tasks}, "usage": usage, "total_cost_usd": 0.1}
+        return {**reply, "modelUsage": dict.fromkeys(models, {})}
 
     monkeypatch.setattr(rate_substitute_fit, "ask_claude", declined_reply)
 
