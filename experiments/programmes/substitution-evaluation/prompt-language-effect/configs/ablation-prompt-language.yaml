@@ -1,0 +1,95 @@
+# The run map of the generation and prediction runs, read by
+# new-models-substitution/generate_substituted_test_sets.py and
+# substitute-quality-metrics/predict_test_sets.py. The sampling and every
+# model's settings are the earlier experiments', unchanged, so their
+# substitutes under the English prompt are reused (D4).
+#
+# type: the MLflow type tag of the runs
+# originals: each dataset's original test set, relative to the repository root,
+#   checked against the SHA256SUMS two folders above it in a tracked run
+# paths: file templates relative to the repository root, filled with the run's
+#   tier (scratch or tracked), dataset, variant and seed
+# generation: shared by every variant: the sampling temperature and top-p, the
+#   run seeds and the vllm.LLM arguments (gpu_memory_utilization, the share of
+#   the GPU's memory the model and its cache may take)
+# variants: one entry per generated variant of variants.yaml:
+#   model: the Hugging Face model id
+#   prompt: english (the paper's), named (the paper's with the language before
+#     the type), native (in the language of the text) or english-request
+#     (native's layout in English) (D6, D8)
+#   max_tokens: the most tokens a reply may generate
+#   chat_template_kwargs: enable_thinking, off for Qwen3
+#   engine_kwargs: max_model_len, the longest prompt plus reply
+# gemma3-12b-english is listed for the seed-0 repeat check only
+
+type: ablation
+
+originals:
+  synthetic-pii: data/experiments/fixed-scoring-significance/raw/synthetic-pii-test-sets/original.json
+  ssj500k: data/experiments/substitute-quality-metrics/final/ssj500k-test/original.json
+
+paths:
+  substitutes: data/experiments/prompt-language-effect/generations/{tier}/{dataset}/{variant}/seed{seed}-substitutes.jsonl
+  test_set: data/experiments/prompt-language-effect/generations/{tier}/{dataset}/{variant}/seed{seed}-test-set.json
+  predictions: data/experiments/prompt-language-effect/predictions/{tier}/{dataset}/{variant}-seed{seed}.jsonl
+
+generation:
+  temperature: 0.7
+  top_p: 0.95
+  seeds: [0, 1, 2]
+  # one 96 GB GPU per run: the model and its cache may take 95% of it
+  engine_kwargs: {gpu_memory_utilization: 0.95}
+
+variants:
+  gemma3-12b-english:
+    model: google/gemma-3-12b-it
+    prompt: english
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  gemma3-12b-named:
+    model: google/gemma-3-12b-it
+    prompt: named
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  gemma3-12b-native:
+    model: google/gemma-3-12b-it
+    prompt: native
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  gemma3-12b-english-request:
+    model: google/gemma-3-12b-it
+    prompt: english-request
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  gemma3-4b-named:
+    model: google/gemma-3-4b-it
+    prompt: named
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  gemma3-4b-native:
+    model: google/gemma-3-4b-it
+    prompt: native
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  qwen3-8b-named:
+    model: Qwen/Qwen3-8B
+    prompt: named
+    max_tokens: 128
+    chat_template_kwargs: {enable_thinking: false}
+    engine_kwargs: {max_model_len: 2048}
+  qwen3-8b-native:
+    model: Qwen/Qwen3-8B
+    prompt: native
+    max_tokens: 128
+    chat_template_kwargs: {enable_thinking: false}
+    engine_kwargs: {max_model_len: 2048}
+  olmo2-13b-named:
+    model: allenai/OLMo-2-1124-13B-Instruct
+    prompt: named
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  olmo2-13b-native:
+    model: allenai/OLMo-2-1124-13B-Instruct
+    prompt: native
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}

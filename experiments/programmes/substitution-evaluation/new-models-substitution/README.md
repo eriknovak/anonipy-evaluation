@@ -89,7 +89,7 @@ concluded: 2026-12-11
   - Rebuild each test set with the substitutes, as the paper's script does ([M2])
   - Predict every rebuilt test set with the paper's GLiNER checkpoint, keeping each sentence's predictions ([M3])
   - Compare each model with the regenerated Gemma3-12B over seeds and sentences ([M4])
-  - Factors: the generating model is the scientific factor, and thinking on or off for Qwen3-8B a second one; the seed is a nuisance factor, three per model; the prompt and reply schema are the paper's Ollama path's, the temperature one fixed value for every model, and the evaluator checkpoint and threshold the paper's, so the numbers stay comparable with the earlier experiment ([D5]).
+  - Factors: the generating model is the scientific factor, and thinking on or off for Qwen3-8B a second one; the seed is a nuisance factor, three per model; the prompt is the paper's without the language and the reply schema its Ollama path's, the temperature one fixed value for every model, and the evaluator checkpoint and threshold the paper's, so the numbers stay comparable with the earlier experiment ([D5]).
 - **Metrics**: primary exact F1; secondary relaxed F1, precision, recall — each defined in `experiments/GLOSSARY.md`
 - **Protocol**: three seeds (0, 1, 2) per variant, one tracked generation run per variant and dataset, and one tracked prediction run per dataset; GLiNER inference is deterministic. The reference runs first, then C1–C6, then the diagnostics. Every generation setting is frozen in the run map before any model sees a test sentence, and smoke runs use sentences outside both test sets. The bootstrap and every table are recomputed by `analysis.py` from the saved substitutes and predictions.
 - **Compute**: 12 GPU hours — one 96 GB GPU of the lab server, every run one after another in one background window.
@@ -111,7 +111,7 @@ concluded: 2026-12-11
 - **How**:
   1. Each distinct span of a sentence makes one request; a span labelled twice is substituted once, under its first label, as the paper's script does.
   2. A request's seed is the first four bytes of the SHA-256 hash of the run seed, sentence index and entity index, kept below $2^{31}$, so draws are independent across entities and a rerun repeats them ([D2]).
-  3. The model answers the paper's Ollama prompt, "What is a random {label} replacement for {text}? Respond only with the replacement.", with the source text and label filled in, under a system prompt, constrained to a JSON object with one string field, replacement, with at most four whitespace characters between its parts: unbounded whitespace let some models loop until the token limit, and none at all pushed them onto odd tokens ([D5]).
+  3. The model answers the paper's prompt without the language, "What is a random {label} replacement for {text}? Respond only with the replacement.", with the source text and label filled in, under a system prompt, constrained to a JSON object with one string field, replacement, with at most four whitespace characters between its parts: unbounded whitespace let some models loop until the token limit, and none at all pushed them onto odd tokens ([D5]).
   4. The last valid schema object in the reply is the substitute and the text before it the reasoning; a reply without one is kept whole as free text and flagged.
   5. One trailing period is removed and an empty substitute becomes a space, as in the paper's script.
   6. Each run records the engine's wall-clock seconds over all requests, model loading excluded, divided by the number of substitutes; generated tokens per substitute; the size of the model's weight files; and the counts of empty, schema-breaking and cut-off replies and of substitutes equal to their source text ([D4]); the analysis counts as malformed a substitute that spans several lines, from the saved substitutes.
@@ -206,16 +206,17 @@ concluded: 2026-12-11
   - 2026-12-10 (before runs; user) Gemma3-12B kept in the speed comparison, per the design review.
   - 2026-12-10 (before runs) the size of the weight files replaces peak GPU memory: vLLM fills the free GPU memory with its cache, so the peak is the same for every model.
 
-### D5 — Generate with the paper's Ollama prompt under batched inference
+### D5 — Generate with the paper's prompt without the language under batched inference
 
-- **Decision**: Every model gets the paper's Ollama prompt, without the sentence's language, and its reply schema through vLLM structured output, at temperature 0.7 and top-p 0.95. A schema-breaking reply is kept as free text and flagged. Qwen3 runs with thinking off except in [C7], gpt-oss-20b at low effort; reasoning token limits are fixed in the run map.
-- **Why**: The paper's Gemma3 sets came from the Ollama path, so its prompt keeps the reference comparable. Batched inference cuts about 246,000 calls to a few GPU hours, and regenerating Gemma3-12B on the same path keeps the comparison fair.
+- **Decision**: Every model gets the paper's prompt without the sentence's language, and the reply schema of its Ollama path, through vLLM structured output, at temperature 0.7 and top-p 0.95. A schema-breaking reply is kept as free text and flagged. Qwen3 runs with thinking off except in [C7], gpt-oss-20b at low effort; reasoning token limits are fixed in the run map.
+- **Why**: The Ollama script as committed leaves the language out, and the paper's Gemma3 sets came from that path. Batched inference cuts about 246,000 calls to a few GPU hours, and regenerating Gemma3-12B on the same path keeps the comparison fair.
 - **Alternatives**:
   - The paper's Hugging Face generator unbatched — adds the language to the prompt, and takes about 30 to 45 GPU hours.
   - Thinking on for every reasoning model — each call costs several times more.
 - **History**:
   - 2026-12-10 (before runs; user) vLLM chosen over Hugging Face; Qwen3-8B thinking on added as a diagnostic.
   - 2026-12-10 (before runs; user) the Ollama path's prompt named, with its free-text fallback, per the design review.
+  - 2026-12-17 (after runs) wording corrected: the paper's own Synthetic PII runs named the language [prompt-language-effect:F5], so the regenerated Gemma3 sets differ from the paper's in the prompt too. Comparisons within this experiment use one prompt and stand.
 
 ### D6 — Keep the paper's evaluator and the fixed scoring
 
@@ -331,7 +332,7 @@ concluded: 2026-12-11
 - **Limitations**:
   - one test set decides — the clauses and their 0.02 margin are read on Synthetic PII only, with 606 sentences, and CoNLL-2003 is a diagnostic ([D1])
   - large-batch speed — the speed rule ranks throughput on one batch of a whole test set, not the library's few entities per call ([D4])
-  - one generation path — every model ran the paper's Ollama prompt under seeded batched inference, which may not suit each model ([D5])
+  - one generation path — every model ran one prompt, the paper's without the language, under seeded batched inference, which may not suit each model ([D5])
   - evaluator-based plausibility — exact F1 counts whether one GLiNER checkpoint finds a substitute, so a copied entity counts as found ([D6])
   - gpt-oss-20b not run — the reply schema binds before it reasons, so [C4] says nothing about the model ([D7])
 

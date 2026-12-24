@@ -17,8 +17,9 @@ Args:
                 test set, checked against the SHA256SUMS two folders above it in a
                 tracked run; `paths` holds the output file templates; `generation`
                 holds temperature, top_p, seeds and engine_kwargs, shared by every
-                variant; `variants` holds each variant's model and the other
-                arguments of vllm_engine (max_tokens, thinking_token_budget,
+                variant; `variants` holds each variant's model, its `prompt`
+                (one of vllm_label_generator's PROMPTS, default english) and
+                the other arguments of vllm_engine (max_tokens, thinking_token_budget,
                 chat_template_kwargs, and engine_kwargs, which win over the
                 shared ones)
     --seeds     the run seeds (default: the config's seeds)
@@ -51,7 +52,14 @@ from huggingface_hub import snapshot_download
 EXPERIMENT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(EXPERIMENT_DIR.parents[2] / "tools"))
 
-from analysis_helpers import REPO_DIR, copied_digests, file_sha256, git_value, record_branch  # noqa: E402
+from analysis_helpers import (  # noqa: E402
+    REPO_DIR,
+    config_experiment,
+    copied_digests,
+    file_sha256,
+    git_value,
+    record_branch,
+)
 
 from src.utils.evaluate import save_sentences  # noqa: E402
 from src.utils.helpers import rebuild_test_set  # noqa: E402
@@ -63,7 +71,6 @@ from src.utils.vllm_label_generator import generate_substitutes, generation_summ
 # ======================================
 
 
-MLFLOW_PROJECT = "anonipy-evaluation"
 CONFIG_PATH = EXPERIMENT_DIR / "configs" / "baseline-model.yaml"
 # the libraries whose versions can move the substitutes (D5)
 LOGGED_LIBRARIES = ["vllm", "transformers", "torch"]
@@ -73,12 +80,6 @@ BYTES_PER_GIGABYTE = 1024**3
 # ======================================
 # Helpers
 # ======================================
-
-
-def config_experiment(config_path: Path) -> tuple:
-    """The folder, MLflow experiment and variants file of the experiment a config belongs to."""
-    experiment_dir = Path(config_path).resolve().parents[1]
-    return experiment_dir, f"{MLFLOW_PROJECT}/{experiment_dir.name}", experiment_dir / "variants.yaml"
 
 
 def model_weights(model: str) -> tuple:
@@ -146,6 +147,7 @@ def main(args):
     variant = config["variants"][args.variant]
     # the shared engine arguments, under the variant's own
     settings = {**variant, "engine_kwargs": {**generation["engine_kwargs"], **variant.get("engine_kwargs", {})}}
+    prompt = settings.pop("prompt", "english")
     seeds = args.seeds or generation["seeds"]
     model_revision, weight_gigabytes = model_weights(settings["model"])
     engine = vllm_engine(temperature=generation["temperature"], top_p=generation["top_p"], **settings)
@@ -172,6 +174,7 @@ def main(args):
         "weight_gigabytes": round(weight_gigabytes, 2),
         "temperature": generation["temperature"],
         "top_p": generation["top_p"],
+        "prompt": prompt,
         "variant_settings": json.dumps(settings, sort_keys=True),
         "test_set_sha256": test_set_sha256,
         "sentences": len(test_set),
@@ -190,7 +193,7 @@ def main(args):
 
                 # generate the substitutes, timing the engine alone
                 start = time.perf_counter()
-                substitutes = generate_substitutes(test_set, engine, run_seed=seed)
+                substitutes = generate_substitutes(test_set, engine, run_seed=seed, prompt=prompt)
                 seconds = time.perf_counter() - start
 
                 # rebuild and save the substituted test set

@@ -1,0 +1,35 @@
+clause,qualifier,value,ci_low,ci_high,bar,margin,outcome
+Q1,"translated minus English prompt, fit rating, all entities",0.19389901823281885,0.14464027760073592,0.24294450210518206,,,answered
+Q1,"language-naming minus English prompt, fit rating, all entities",0.26367461430575023,0.2165907426797742,0.3101643573725444,,,answered
+Q1,"request-form English minus English prompt, fit rating, all entities",0.07573632538569397,0.03183090289872196,0.1179362052186205,,,answered
+Q1,"translated minus language-naming prompt, fit rating, all entities",-0.06977559607293138,-0.11592734054010903,-0.02284649851405026,,,answered
+Q1,"translated minus English prompt, fit rating, person names",0.4230769230769229,0.3155080213903747,0.5302511147979796,,,answered
+Q1,"language-naming minus English prompt, fit rating, person names",0.8006993006993013,0.7035760146559035,0.8986486486486482,,,answered
+Q1,"request-form English minus English prompt, fit rating, person names",0.010489510489510856,-0.08231857241225334,0.10197142155257087,,,answered
+Q1,"translated minus language-naming prompt, fit rating, person names",-0.3776223776223784,-0.4567511335162876,-0.29753521126760596,,,answered
+Q2,"translated minus English prompt, protected exact F1",0.002563248190501355,-0.008394271484327925,0.013675169820149928,,,answered
+Q2,"language-naming minus English prompt, protected exact F1",-0.000977134391688006,-0.010898967611419055,0.00899590020303428,,,answered
+Q2,"request-form English minus English prompt, protected exact F1",-0.0017807244142882261,-0.01271022082005593,0.009182293851505423,,,answered
+Q3,"Gemma3-4B, Synthetic PII, translated minus English prompt, fit rating",0.24789621318373056,0.19519771866216457,0.3013375729803483,,,answered
+Q3,"Qwen3-8B, Synthetic PII, translated minus English prompt, fit rating",0.16234221598877951,0.09769901762909758,0.2297682190384433,,,answered
+Q3,"OLMo 2 13B, Synthetic PII, translated minus English prompt, fit rating",-0.31556802244039295,-0.38637250754776703,-0.24495351998615789,,,answered
+Q3,"Gemma3-12B, SSJ500k, translated minus English prompt, fit rating",0.8871527777777777,0.7820069204152249,0.992633517495396,,,answered
+Q3,"Gemma3-4B, SSJ500k, translated minus English prompt, fit rating",0.6059027777777777,0.5047203630852025,0.7066708633093528,,,answered
+Q3,"Qwen3-8B, SSJ500k, translated minus English prompt, fit rating",0.5416666666666665,0.43618696937407614,0.6478703703703702,,,answered
+Q3,"OLMo 2 13B, SSJ500k, translated minus English prompt, fit rating",-0.546875,-0.6744613369706919,-0.4219023507630161,,,answered
+Q3,"Gemma3-12B, SSJ500k, translated minus language-naming prompt, fit rating",0.3784722222222219,0.2798584196216812,0.48014157608937164,,,answered
+Q3,"Gemma3-4B, SSJ500k, translated minus language-naming prompt, fit rating",0.05729166666666652,-0.04316577825822261,0.15428144829544307,,,answered
+Q3,"Qwen3-8B, SSJ500k, translated minus language-naming prompt, fit rating",-0.022569444444444642,-0.1295672675098902,0.08291728615541606,,,answered
+Q3,"OLMo 2 13B, SSJ500k, translated minus language-naming prompt, fit rating",-1.15625,-1.300359876933618,-1.0185154217762915,,,answered
+Q4,"translated minus English prompt, english name share",-0.16724941724941725,-0.19860657266824336,-0.13673708920187794,,,answered
+Q4,"translated minus English prompt, latin for greek share",0.01214128035320089,-0.004813913741083733,0.031175825297209026,,,answered
+Q4,"translated minus English prompt, copied share",-0.00023375409069658726,-0.0018518679325383043,0.001300709186111043,,,answered
+Q4,"translated minus English prompt, charged share",-0.001402524544179523,-0.004926123172835254,0.0021246835366796283,,,answered
+Q4,"translated minus English prompt, top five share",-0.001636278634876115,-0.009509378942526748,0.006186990132259638,,,answered
+Q4,"translated minus English prompt, person top five share",-0.011072261072261058,-0.04806221297464175,0.025106129718318965,,,answered
+Q4,"language-naming minus English prompt, english name share",-0.16783216783216784,-0.19917257683215128,-0.1371481202211816,,,answered
+Q4,"language-naming minus English prompt, latin for greek share",-0.04525386313465783,-0.06847545219638243,-0.024481944609063257,,,answered
+Q4,"language-naming minus English prompt, copied share",0.0025712949976624587,0.0005837660516629302,0.004750483962427018,,,answered
+Q4,"language-naming minus English prompt, charged share",0.006778868630201027,0.002797032057583155,0.010900760348009898,,,answered
+Q4,"language-naming minus English prompt, top five share",-0.0011687704534829452,-0.008646337692986433,0.005886004159232718,,,answered
+Q4,"language-naming minus English prompt, person top five share",-0.0675990675990676,-0.09989238146887418,-0.03563991389523358,,,answered

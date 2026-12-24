@@ -24,7 +24,9 @@ The paper scores how plausibly locally run language models replace named entitie
 - **The ranking depends on the dataset and on the detector**: on CoNLL-2003 the paper's checkpoint puts newer models ahead of the regenerated Gemma3-12B, and a multilingual GLiNER puts all of them behind ([new-models-substitution:F4], [substitute-quality-metrics:F3]).
 - **Substitutes are easier to detect than the entities they replace**: almost every model's substituted set scores above the original test set, Gemma3-12B's most, so a detection score partly rewards typical strings ([substitute-quality-metrics:F5], [substitute-quality-metrics:F7]).
 - **Slovene is hard for the detector before any substitution**: on the original Synthetic PII set Slovene trails the other six languages by 0.054 F1, and the substituted sets add no gap the data can resolve; English, not Slovene, is the lowest language there ([paper-table-copy-charge:F3]).
-- **Caveat:** every score is read through a GLiNER detector, which cannot tell an easy filler from a plausible substitute ([substitute-quality-metrics:F7]), and the speed that picks a library default was measured on whole-test-set batches ([new-models-substitution:F5]).
+- **Telling the model the language of the text gives substitutes that fit better**: rated blind by Claude Opus, naming the language in the English prompt helps all four tested models on Synthetic PII and SSJ500k, though not in Greek, while translating the prompt helps three and harms OLMo 2 13B; for Gemma3-12B on real Slovene text the translated prompt leads ([prompt-language-effect:F1], [prompt-language-effect:F2]). For Gemma3-12B the detection score does not see the gain ([prompt-language-effect:F3]). The paper's Synthetic PII runs already named the language; the runs of the newer models did not ([prompt-language-effect:F5]).
+- **Figure**: ![Change in the fit rating against the English prompt without the language, per model and prompt, on Synthetic PII and SSJ500k; every language-naming mark lies right of zero, and only OLMo 2 13B's translated prompt lies left of it.](prompt-language-effect/figures/fit-by-model-and-dataset.svg)
+- **Caveat:** every F1 score is read through a GLiNER detector, which cannot tell an easy filler from a plausible substitute ([substitute-quality-metrics:F7]), and the speed that picks a library default was measured on whole-test-set batches ([new-models-substitution:F5]).
 
 ## Threads
 
@@ -32,6 +34,8 @@ The paper scores how plausibly locally run language models replace named entitie
   - **Standing**: in part, [fixed-scoring-significance:F1], [fixed-scoring-significance:F2], [substitute-quality-metrics:F1], [substitute-quality-metrics:F3], [paper-table-copy-charge:F1], [paper-table-copy-charge:F2]
 - **Evaluation validity**: how much the scoring and the language of the text move the scores — [fixed-scoring-significance:Q2], [fixed-scoring-significance:Q3], [fixed-scoring-significance:Q4], [new-models-substitution:Q1], [substitute-quality-metrics:H1], [substitute-quality-metrics:Q1], [substitute-quality-metrics:Q2], [paper-table-copy-charge:Q2], [paper-table-copy-charge:Q3]
   - **Standing**: in part, [fixed-scoring-significance:F4], [fixed-scoring-significance:F5], [fixed-scoring-significance:F6], [new-models-substitution:F3], [substitute-quality-metrics:F2], [substitute-quality-metrics:F7], [paper-table-copy-charge:F3], [paper-table-copy-charge:F4]
+- **Prompt language**: whether a prompt in the language of the text gives better substitutes than an English prompt — [prompt-language-effect:Q1], [prompt-language-effect:Q2], [prompt-language-effect:Q3], [prompt-language-effect:Q4]
+  - **Standing**: in part, [prompt-language-effect:F1], [prompt-language-effect:F2]
 
 ## Open
 
@@ -44,3 +48,6 @@ The paper scores how plausibly locally run language models replace named entitie
 - Does the sentence alignment recover the weakest models' substitutes as well as the newer models'? — not yet planned
 - Does a rebuild that matches tokens to the raw text change any model's score or rank? — not yet planned
 - Does a second detector, or a human or model judgment of how natural a substitute reads, keep Gemma3-12B ahead? — not yet planned
+- Does a Slovene reader agree with Claude Opus on which substitutes fit, case endings above all? — not yet planned
+- Does the translated prompt keep its lead on SSJ500k when the English type words stay? — not yet planned
+- Why does naming the language lower the fit of both Gemma3 models in Greek? — not yet planned
