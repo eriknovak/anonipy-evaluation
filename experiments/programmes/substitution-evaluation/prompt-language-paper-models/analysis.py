@@ -1,6 +1,6 @@
 """Read the results of the prompt-language-paper-models experiment.
 
-Writes the tables the clauses are read on and the figure to tables/ and
+Writes the tables the clauses are read on and the figures to tables/ and
 figures/. Every interval is a 95% percentile interval over resampled
 sentences, with the same draws for every variant, so a difference of two
 prompts is paired. A model's entities that the judge left unrated, in a call
@@ -26,7 +26,7 @@ from scipy.stats import rankdata
 EXPERIMENT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(EXPERIMENT_DIR.parents[2] / "tools"))
 
-from datachart.charts import ForestChart  # noqa: E402
+from datachart.charts import ForestChart, Heatmap  # noqa: E402
 
 from analysis_helpers import (  # noqa: E402
     REPO_DIR,
@@ -592,6 +592,50 @@ def draw_fit_figure(rows: list) -> None:
     save_figure(build, FIGURES_DIR / "fit-by-model.svg", claim=Claim("Q1", "fit rating difference", threshold=0.0), width="full-width")
 
 
+def language_rows(rows: list) -> list:
+    """The per-language fit changes on Synthetic PII, the rows of the fit table the language figure draws."""
+    columns = ("entities", "difference", "difference_low", "difference_high")
+    return [
+        {"model": row["model"], "language": language, **{column: row[column] for column in columns}}
+        for language in LANGUAGES
+        for row in rows
+        if row["dataset"] == DATASETS[MAIN_DATASET] and row["cut"] == language.lower()
+    ]
+
+
+def draw_language_figure(rows: list) -> None:
+    """The fit change from translating the prompt per model and language of Synthetic PII, in the paper's order."""
+    cells = {(row["model"], row["language"]): row for row in rows}
+    grid = [[cells[(model, language)] for language in LANGUAGES] for model in MODELS.values()]
+    # one limit on both sides, so equal gains and losses get equally strong colours
+    limit = max(abs(cell["difference"]) for line in grid for cell in line)
+
+    def build():
+        return Heatmap(
+            data={
+                "x": LANGUAGES,
+                "y": list(MODELS.values()),
+                "z": [[cell["difference"] for cell in line] for line in grid],
+                # a cell whose interval includes zero recedes
+                "emphasis": [["background" if cell["difference_low"] <= 0 <= cell["difference_high"] else None for cell in line] for line in grid],
+            },
+            title="Fit change by language",
+            xlabel="language of the text",
+            ylabel="model, by the paper's protected F1, best first",
+            norm="centered",
+            vmin=-limit,
+            vmax=limit,
+            show_values=True,
+            value_format="{x:+.2f}",
+            show_colorbar=True,
+            colorbar={"label": "fit rating difference (points)"},
+            aspect_ratio="auto",
+            figsize=FULL_WIDTH,
+        )
+
+    save_figure(build, FIGURES_DIR / "fit-by-model-and-language.svg", claim=Claim("Q1", "fit rating difference"), width="full-width")
+
+
 # ======================================
 # Main function
 # ======================================
@@ -603,6 +647,8 @@ def main():
     # the tables the clauses are read on
     rows = fit_rows()
     save_table(rows, TABLES_DIR / "fit-by-model.csv")
+    by_language = language_rows(rows)
+    save_table(by_language, TABLES_DIR / "fit-by-model-and-language.csv")
     save_table(ranking_rows(), TABLES_DIR / "ranking-by-prompt.csv")
     save_table(lead_rows(), TABLES_DIR / "gemma3-12b-lead-by-model.csv")
     save_table(trait_rows(MAIN_DATASET), TABLES_DIR / "substitute-traits-by-variant.csv")
@@ -616,6 +662,7 @@ def main():
     save_table(audit_rows(), TABLES_DIR / "audit-count-by-check.csv")
 
     draw_fit_figure(rows)
+    draw_language_figure(by_language)
 
 
 if __name__ == "__main__":

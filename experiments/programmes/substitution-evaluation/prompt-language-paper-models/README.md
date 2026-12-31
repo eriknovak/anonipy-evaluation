@@ -188,12 +188,13 @@ concluded:
 - **Runs**: 7f42229ad9d743a5b1186776f84cb0a5, 7e3c8cd3faf34449838e93306ee7bb90, 0f6092708c4142508aedf5ea77ec62b6
 - **Result**: ![Change in mean fit rating when the prompt is translated instead of naming the language in English, over all entities. Left: the six non-English languages of Synthetic PII; right: the Slovene sentences of SSJ500k. Left of zero, translating lowered the rating. Models are listed in the order of the paper's protected F1, best first. Strong marks have an interval clear of zero, faint ones include it. Intervals are 95% over resampled sentences at one generation seed. Copies and empty replies count as rating 1](figures/fit-by-model.svg)
 - **Reading**:
-  - **The change differs widely by model, and it is mostly a loss.** Only Llama3.2-3B gains, and less than half of its gain is left on the entities rated under both prompts. Qwen2.5-14B, Llama3.1-8B and Llama3.3-70B show no change clear of zero. No model gains on person names. French has the most models that gain, six; Slovene and Dutch have none ([all cuts](tables/fit-by-model.csv)).
+  - **The change differs widely by model, and it is mostly a loss.** Only Llama3.2-3B gains, and less than half of its gain is left on the entities rated under both prompts. Qwen2.5-14B, Llama3.1-8B and Llama3.3-70B show no change clear of zero. No model gains on person names. French has the most models that gain, six; Slovene and Dutch have none ([change per model and language, faded where the interval includes zero](figures/fit-by-model-and-language.svg), [all cuts](tables/fit-by-model.csv)).
   - **[Q1] is answered: the Statement holds, since the amount varies by model and most are harmed.** This supports [prompt-language-effect:F2], where translating harmed one of four models. The three SmolLM2 models are named apart: about a quarter of their entities were rated under both prompts, so they can hardly show a change in fit.
   - **A second generation could overturn the smallest changes.** Only seed 0 is rated. Over both datasets 27 of 32 intervals leave out zero, where chance alone would give about two. The translated prompt also differs in sentence form, so the loss is not shown to come from the language alone.
 - **Implication**: Naming the language in English stays the default for the paper's models. A translated prompt needs a test on the model that will use it.
 - **History**:
   - 2026-12-31 first result, analysis passes 1 and 2
+  - 2026-12-31 figure of the change per language added, no value changed
 
 ### F2 — On real Slovene text translating helps two Llama models a little and harms most others · key
 
