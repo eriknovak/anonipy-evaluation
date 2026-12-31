@@ -184,18 +184,23 @@ def main(args):
 
         for dataset, named in test_sets.items():
             labels = kept_labels(dataset)
+
+            # predict all before logging any: MLflow drops a connection idle for 5 s
+            results = {}
+            for name, test_set_path, _, _, path in named:
+                with open(test_set_path, "r", encoding="utf8") as f:
+                    test_set = json.load(f)[: args.limit]
+                sentences = predict_sentences(model, test_set, detector["threshold"], labels)
+                save_sentences(sentences, path)
+                results[name] = len(sentences), score_sentences(sentences, SCORING)["exact"]
+                print(f"[predict] {dataset} {name}: exact F1 {results[name][1]['f1']:.4f} over {len(sentences)} units")
+
+            # log the exact scores and the lineage of each test set
             for name, test_set_path, variant, seed, path in named:
+                units, exact = results[name]
                 # a rebuilt set's run carries its variant and that variant's round
                 run_tags = {**tags, "variant": variant, "round": declared[variant]["round"]} if variant else tags
                 with mlflow.start_run(run_name=f"gliner-multi-{dataset}-{name}", nested=True, tags=run_tags):
-                    with open(test_set_path, "r", encoding="utf8") as f:
-                        test_set = json.load(f)[: args.limit]
-                    sentences = predict_sentences(model, test_set, detector["threshold"], labels)
-
-                    # save the predictions
-                    save_sentences(sentences, path)
-
-                    # log the exact scores and the lineage
                     mlflow.log_params({
                         **params,
                         "dataset": dataset,
@@ -203,12 +208,10 @@ def main(args):
                         "seed": seed,
                         "kept_labels": ",".join(labels) if labels else "all",
                         "test_set_sha256": file_sha256(Path(test_set_path)),
-                        "units": len(sentences),
+                        "units": units,
                     })
-                    exact = score_sentences(sentences, SCORING)["exact"]
                     mlflow.log_metrics({f"exact_{metric}": value for metric, value in exact.items()})
                     mlflow.log_artifact(str(path), artifact_path="predictions")
-                    print(f"[predict] {dataset} {name}: exact F1 {exact['f1']:.4f} over {len(sentences)} units")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,67 @@
+clause,qualifier,value,ci_low,ci_high,bar,margin,outcome
+Q1,"Llama3-8B, Synthetic PII, translated minus language-naming prompt, fit rating",-0.32889200561009835,-0.38280441568206547,-0.2763712137326157,,,answered
+Q1,"Qwen2.5-14B, Synthetic PII, translated minus language-naming prompt, fit rating",0.033771773906861036,-0.013360673795359799,0.08160632291356486,,,answered
+Q1,"Llama3.3-70B, Synthetic PII, translated minus language-naming prompt, fit rating",0.004558204768582819,-0.036998547191103556,0.04508682964723291,,,answered
+Q1,"Qwen2.5-7B, Synthetic PII, translated minus language-naming prompt, fit rating",-0.08531816565943817,-0.13846797950598158,-0.03222457610407129,,,answered
+Q1,"OLMo 2 7B, Synthetic PII, translated minus language-naming prompt, fit rating",-0.6122019635343618,-0.6835988775191724,-0.542632317333578,,,answered
+Q1,"Llama3.1-8B, Synthetic PII, translated minus language-naming prompt, fit rating",0.019196587273373922,-0.03359285807272135,0.07344869177253495,,,answered
+Q1,"Llama3.2-3B, Synthetic PII, translated minus language-naming prompt, fit rating",0.17706872370266513,0.11735928278039984,0.23589419518082339,,,answered
+Q1,"Dolphin3-8B, Synthetic PII, translated minus language-naming prompt, fit rating",-0.15463917525773185,-0.21967833159612501,-0.08966202575628268,,,answered
+Q1,"DeepSeek-R1-8B, Synthetic PII, translated minus language-naming prompt, fit rating",-0.3951612903225805,-0.4590730904571872,-0.3295405273656139,,,answered
+Q1,"Mistral-OpenOrca-7B, Synthetic PII, translated minus language-naming prompt, fit rating",-0.6548169214361894,-0.7314256920892501,-0.5813619825833656,,,answered
+Q1,"Llama3.2-1B, Synthetic PII, translated minus language-naming prompt, fit rating",-0.26086956521739113,-0.331118744107727,-0.18917926393372989,,,answered
+Q1,"Phi-4-14B, Synthetic PII, translated minus language-naming prompt, fit rating",-0.08034127266263758,-0.1319782759959084,-0.029199327805992364,,,answered
+Q1,"SmolLM2-1.7B, Synthetic PII, translated minus language-naming prompt, fit rating",-0.4663394109396912,-0.5317727185771979,-0.402050382209868,,,answered
+Q1,"Mistral-7B, Synthetic PII, translated minus language-naming prompt, fit rating",-1.0469249911126912,-1.1055108405911573,-0.989535666974192,,,answered
+Q1,"SmolLM2-360M, Synthetic PII, translated minus language-naming prompt, fit rating",-0.5108695652173914,-0.5587395777984139,-0.46417198535699034,,,answered
+Q1,"SmolLM2-135M, Synthetic PII, translated minus language-naming prompt, fit rating",-0.2278706007820832,-0.2619303911015427,-0.19534352387953696,,,answered
+Q2,"Llama3-8B, SSJ500k, translated minus language-naming prompt, fit rating",-0.12673611111111072,-0.23076923076923084,-0.023254775747508366,,,answered
+Q2,"Qwen2.5-14B, SSJ500k, translated minus language-naming prompt, fit rating",0.09722222222222188,-0.0017638245071872837,0.1982772988505745,,,answered
+Q2,"Llama3.3-70B, SSJ500k, translated minus language-naming prompt, fit rating",0.1649305555555558,0.05611741407089164,0.274648835562748,,,answered
+Q2,"Qwen2.5-7B, SSJ500k, translated minus language-naming prompt, fit rating",-0.42361111111111116,-0.554200558213716,-0.2962355322968793,,,answered
+Q2,"OLMo 2 7B, SSJ500k, translated minus language-naming prompt, fit rating",-0.9982638888888886,-1.1224867713368338,-0.877584918915175,,,answered
+Q2,"Llama3.1-8B, SSJ500k, translated minus language-naming prompt, fit rating",0.11979166666666652,0.007091884767464085,0.23652223561954752,,,answered
+Q2,"Llama3.2-3B, SSJ500k, translated minus language-naming prompt, fit rating",-0.15277777777777768,-0.2658461008526075,-0.036582190040650046,,,answered
+Q2,"Dolphin3-8B, SSJ500k, translated minus language-naming prompt, fit rating",-0.6840277777777781,-0.8025426341148798,-0.5666651865008879,,,answered
+Q2,"DeepSeek-R1-8B, SSJ500k, translated minus language-naming prompt, fit rating",-0.7291666666666665,-0.8517857142857141,-0.6097962673038894,,,answered
+Q2,"Mistral-OpenOrca-7B, SSJ500k, translated minus language-naming prompt, fit rating",-0.8350694444444442,-0.9589047211350292,-0.7149945652173917,,,answered
+Q2,"Llama3.2-1B, SSJ500k, translated minus language-naming prompt, fit rating",-0.9704861111111114,-1.0856201097300218,-0.8592321755027423,,,answered
+Q2,"Phi-4-14B, SSJ500k, translated minus language-naming prompt, fit rating",-0.024305555555555802,-0.14184397163120588,0.0907573163138232,,,answered
+Q2,"SmolLM2-1.7B, SSJ500k, translated minus language-naming prompt, fit rating",-0.7951388888888886,-0.9033549871897921,-0.6899641577060931,,,answered
+Q2,"Mistral-7B, SSJ500k, translated minus language-naming prompt, fit rating",-0.8611111111111112,-0.9881853360713655,-0.7352941176470591,,,answered
+Q2,"SmolLM2-360M, SSJ500k, translated minus language-naming prompt, fit rating",-0.6892361111111112,-0.7689798287111128,-0.6141861622316808,,,answered
+Q2,"SmolLM2-135M, SSJ500k, translated minus language-naming prompt, fit rating",-0.2881944444444444,-0.34476542036398317,-0.2350853119075563,,,answered
+Q3,Spearman correlation of the 18 models' order by protected exact F1 under the two prompts,0.9236326109391125,0.8926728586171311,0.9401444788441693,,,answered
+Q3,model pairs whose order swaps with both intervals clear of zero,9,,,,,answered
+Q4,"Llama3-8B, translated minus language-naming prompt, charged share",-0.019635343618513327,-0.02570498060660883,-0.01373571086358378,,,answered
+Q4,"Llama3-8B, translated minus language-naming prompt, english name share",0.016317016317016316,0.0088339222614841,0.024956195890157195,,,answered
+Q4,"Qwen2.5-14B, translated minus language-naming prompt, charged share",-0.004090696587190275,-0.008696903700671638,0.0006812922250009298,,,answered
+Q4,"Qwen2.5-14B, translated minus language-naming prompt, english name share",0.0,0.0,0.0,,,answered
+Q4,"Llama3.3-70B, translated minus language-naming prompt, charged share",0.004908835904628333,0.00023521397057085105,0.009479796184382034,,,answered
+Q4,"Llama3.3-70B, translated minus language-naming prompt, english name share",0.004662004662004662,0.0016948435573145202,0.008695652173913044,,,answered
+Q4,"Qwen2.5-7B, translated minus language-naming prompt, charged share",0.004908835904628327,-0.001531754447979261,0.011462095997464129,,,answered
+Q4,"Qwen2.5-7B, translated minus language-naming prompt, english name share",0.0017482517482517483,0.0,0.00463768115942029,,,answered
+Q4,"OLMo 2 7B, translated minus language-naming prompt, charged share",0.09992987377279104,0.08417952944019295,0.11567348017798698,,,answered
+Q4,"OLMo 2 7B, translated minus language-naming prompt, english name share",0.02913752913752914,0.01842249067942454,0.041666666666666664,,,answered
+Q4,"Llama3.1-8B, translated minus language-naming prompt, charged share",-0.02454417952314166,-0.034047269439151887,-0.014946578796434797,,,answered
+Q4,"Llama3.1-8B, translated minus language-naming prompt, english name share",0.0,0.0,0.0,,,answered
+Q4,"Llama3.2-3B, translated minus language-naming prompt, charged share",-0.03845254791958859,-0.049192268686384946,-0.027777537734762058,,,answered
+Q4,"Llama3.2-3B, translated minus language-naming prompt, english name share",0.0,0.0,0.0,,,answered
+Q4,"Dolphin3-8B, translated minus language-naming prompt, charged share",0.0038569424964936955,-0.01065561498275052,0.018452276218641504,,,answered
+Q4,"Dolphin3-8B, translated minus language-naming prompt, english name share",0.015734265734265736,0.008771545764586598,0.023809523809523808,,,answered
+Q4,"DeepSeek-R1-8B, translated minus language-naming prompt, charged share",0.03751753155680225,0.025154697782435,0.05022895842140984,,,answered
+Q4,"DeepSeek-R1-8B, translated minus language-naming prompt, english name share",0.01456876456876457,0.007980277344918229,0.022342995169082124,,,answered
+Q4,"Mistral-OpenOrca-7B, translated minus language-naming prompt, charged share",-0.004558204768583457,-0.022047073388546053,0.013323732786507827,,,answered
+Q4,"Mistral-OpenOrca-7B, translated minus language-naming prompt, english name share",0.2272727272727273,0.19942261939728603,0.25555555555555554,,,answered
+Q4,"Llama3.2-1B, translated minus language-naming prompt, charged share",0.0365825151940159,0.019161959932593904,0.05409244335407109,,,answered
+Q4,"Llama3.2-1B, translated minus language-naming prompt, english name share",0.008741258741258742,0.004550625711035267,0.01369903856364512,,,answered
+Q4,"Phi-4-14B, translated minus language-naming prompt, charged share",-0.029803646563814873,-0.03654106974716862,-0.023308958119528735,,,answered
+Q4,"Phi-4-14B, translated minus language-naming prompt, english name share",0.007575757575757576,0.002960200336763959,0.013356562137049943,,,answered
+Q4,"SmolLM2-1.7B, translated minus language-naming prompt, charged share",0.07655446470313232,0.054037879306004045,0.09944712500409801,,,answered
+Q4,"SmolLM2-1.7B, translated minus language-naming prompt, english name share",0.006993006993006993,0.0,0.014492753623188404,,,answered
+Q4,"Mistral-7B, translated minus language-naming prompt, charged share",-0.11266947171575503,-0.12399009527055742,-0.1016670016205153,,,answered
+Q4,"Mistral-7B, translated minus language-naming prompt, english name share",0.5046620046620046,0.4674588032751587,0.5412429378531073,,,answered
+Q4,"SmolLM2-360M, translated minus language-naming prompt, charged share",0.17356241234221598,0.1521273894590651,0.19619602946461476,,,answered
+Q4,"SmolLM2-360M, translated minus language-naming prompt, english name share",-0.015734265734265732,-0.02172670097198399,-0.010119022524692845,,,answered
+Q4,"SmolLM2-135M, translated minus language-naming prompt, charged share",0.06977559607293127,0.05034700931441251,0.08919267801840126,,,answered
+Q4,"SmolLM2-135M, translated minus language-naming prompt, english name share",-0.002331002331002331,-0.004804804804804805,-0.0005668693623459573,,,answered

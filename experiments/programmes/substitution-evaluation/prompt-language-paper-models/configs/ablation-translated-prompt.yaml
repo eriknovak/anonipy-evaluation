@@ -1,0 +1,205 @@
+# The run map of the 16 models' generation and prediction runs, read by
+# new-models-substitution/generate_substituted_test_sets.py and
+# substitute-quality-metrics/predict_test_sets.py. The sampling is the earlier
+# experiments', unchanged (D1).
+#
+# type: the MLflow type tag of the runs
+# originals: each dataset's original test set, relative to the repository root,
+#   checked against the SHA256SUMS two folders above it in a tracked run
+# paths: file templates relative to the repository root, filled with the run's
+#   tier (scratch or tracked), dataset, variant and seed
+# generation: shared by every variant: the sampling temperature and top-p, the
+#   run seeds and the vllm.LLM arguments (gpu_memory_utilization, the share of
+#   the GPU's memory the model and its cache may take)
+# variants: one entry per variant of variants.yaml:
+#   model: the Hugging Face model id; Llama3.3-70B in 8-bit weights (D2)
+#   prompt: named (English with the language before the type) or native (in the
+#     language of the text)
+#   max_tokens: the most tokens a reply may generate, reasoning included
+#   thinking_token_budget: the most reasoning tokens, DeepSeek-R1 only (D4)
+#   engine_kwargs: max_model_len, the longest prompt plus reply;
+#     reasoning_parser, which tells the reasoning from the reply
+
+type: ablation
+
+originals:
+  synthetic-pii: data/experiments/fixed-scoring-significance/raw/synthetic-pii-test-sets/original.json
+  ssj500k: data/experiments/substitute-quality-metrics/final/ssj500k-test/original.json
+
+paths:
+  substitutes: data/experiments/prompt-language-paper-models/generations/{tier}/{dataset}/{variant}/seed{seed}-substitutes.jsonl
+  test_set: data/experiments/prompt-language-paper-models/generations/{tier}/{dataset}/{variant}/seed{seed}-test-set.json
+  predictions: data/experiments/prompt-language-paper-models/predictions/{tier}/{dataset}/{variant}-seed{seed}.jsonl
+
+generation:
+  temperature: 0.7
+  top_p: 0.95
+  seeds: [0, 1, 2]
+  # one 96 GB GPU per run: the model and its cache may take 95% of it
+  engine_kwargs: {gpu_memory_utilization: 0.95}
+
+variants:
+  llama3-8b-named:
+    model: meta-llama/Meta-Llama-3-8B-Instruct
+    prompt: named
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  llama3-8b-native:
+    model: meta-llama/Meta-Llama-3-8B-Instruct
+    prompt: native
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  qwen2-5-14b-named:
+    model: Qwen/Qwen2.5-14B-Instruct
+    prompt: named
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  qwen2-5-14b-native:
+    model: Qwen/Qwen2.5-14B-Instruct
+    prompt: native
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  llama3-3-70b-named:
+    model: RedHatAI/Llama-3.3-70B-Instruct-FP8-dynamic
+    prompt: named
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  llama3-3-70b-native:
+    model: RedHatAI/Llama-3.3-70B-Instruct-FP8-dynamic
+    prompt: native
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  qwen2-5-7b-named:
+    model: Qwen/Qwen2.5-7B-Instruct
+    prompt: named
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  qwen2-5-7b-native:
+    model: Qwen/Qwen2.5-7B-Instruct
+    prompt: native
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  olmo2-7b-named:
+    model: allenai/OLMo-2-1124-7B-Instruct
+    prompt: named
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  olmo2-7b-native:
+    model: allenai/OLMo-2-1124-7B-Instruct
+    prompt: native
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  llama3-1-8b-named:
+    model: meta-llama/Llama-3.1-8B-Instruct
+    prompt: named
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  llama3-1-8b-native:
+    model: meta-llama/Llama-3.1-8B-Instruct
+    prompt: native
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  llama3-2-3b-named:
+    model: meta-llama/Llama-3.2-3B-Instruct
+    prompt: named
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  llama3-2-3b-native:
+    model: meta-llama/Llama-3.2-3B-Instruct
+    prompt: native
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  dolphin3-8b-named:
+    model: dphn/Dolphin3.0-Llama3.1-8B
+    prompt: named
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  dolphin3-8b-native:
+    model: dphn/Dolphin3.0-Llama3.1-8B
+    prompt: native
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  deepseek-r1-8b-named:
+    model: deepseek-ai/DeepSeek-R1-Distill-Llama-8B
+    prompt: named
+    # vLLM lets reasoning run past its budget, so the answer keeps room after it
+    max_tokens: 2048
+    thinking_token_budget: 1024
+    engine_kwargs: {max_model_len: 4096, reasoning_parser: deepseek_r1}
+  deepseek-r1-8b-native:
+    model: deepseek-ai/DeepSeek-R1-Distill-Llama-8B
+    prompt: native
+    # vLLM lets reasoning run past its budget, so the answer keeps room after it
+    max_tokens: 2048
+    thinking_token_budget: 1024
+    engine_kwargs: {max_model_len: 4096, reasoning_parser: deepseek_r1}
+  mistral-openorca-7b-named:
+    model: Open-Orca/Mistral-7B-OpenOrca
+    prompt: named
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  mistral-openorca-7b-native:
+    model: Open-Orca/Mistral-7B-OpenOrca
+    prompt: native
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  llama3-2-1b-named:
+    model: meta-llama/Llama-3.2-1B-Instruct
+    prompt: named
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  llama3-2-1b-native:
+    model: meta-llama/Llama-3.2-1B-Instruct
+    prompt: native
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  phi4-14b-named:
+    model: microsoft/phi-4
+    prompt: named
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  phi4-14b-native:
+    model: microsoft/phi-4
+    prompt: native
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  smollm2-1-7b-named:
+    model: HuggingFaceTB/SmolLM2-1.7B-Instruct
+    prompt: named
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  smollm2-1-7b-native:
+    model: HuggingFaceTB/SmolLM2-1.7B-Instruct
+    prompt: native
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  mistral-7b-named:
+    model: mistralai/Mistral-7B-Instruct-v0.3
+    prompt: named
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  mistral-7b-native:
+    model: mistralai/Mistral-7B-Instruct-v0.3
+    prompt: native
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  smollm2-360m-named:
+    model: HuggingFaceTB/SmolLM2-360M-Instruct
+    prompt: named
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  smollm2-360m-native:
+    model: HuggingFaceTB/SmolLM2-360M-Instruct
+    prompt: native
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  smollm2-135m-named:
+    model: HuggingFaceTB/SmolLM2-135M-Instruct
+    prompt: named
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}
+  smollm2-135m-native:
+    model: HuggingFaceTB/SmolLM2-135M-Instruct
+    prompt: native
+    max_tokens: 128
+    engine_kwargs: {max_model_len: 2048}

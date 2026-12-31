@@ -1,5 +1,6 @@
 """Helpers the scripts of several experiments share: run lineage, file digests,
-test-set statistics, and the paper's test sets with their saved predictions.
+test-set statistics, the paper's test sets with their saved predictions, the
+fit rating of a substitute and the paired sentence bootstrap.
 
 Imported flat, as `create_assets` and `table_rules` are, with this folder on
 the import path.
@@ -12,12 +13,14 @@ import subprocess
 from collections import Counter
 from functools import lru_cache
 from pathlib import Path
+from typing import Callable, List, NamedTuple
 
+import numpy as np
 import yaml
 
 from src.utils.evaluate import load_sentences, score_sentences
 from src.utils.ner_evaluation import Scoring, count_ner_matches
-from src.utils.substitute_metrics import without_spaces  # noqa: F401 (shared with the scripts)
+from src.utils.substitute_metrics import CLEAN, copy_class, without_spaces
 
 
 # ======================================
@@ -35,6 +38,12 @@ PAPER_RAW_DIR = PAPER_DATA_DIR / "raw"
 PAPER_PREDICTIONS_DIR = PAPER_DATA_DIR / "predictions"
 # the order of the paper's values in the run map
 PAPER_COLUMNS = ["exact_p", "exact_r", "exact_f1", "relaxed_p", "relaxed_r", "relaxed_f1"]
+# the fit rating scale; a near-copy or an empty substitute rates lowest by rule
+LOWEST, HIGHEST = 1, 5
+# the paired sentence bootstrap: 10,000 resamples for a 95% percentile interval
+RESAMPLES = 10_000
+RESAMPLING_SEED = 0
+TAILS = (2.5, 97.5)
 
 
 # ======================================
@@ -265,3 +274,105 @@ def fixed_exact_counts(sentences: list):
 def flat_scores(sentences: list, scoring: Scoring) -> dict:
     """Exact and relaxed precision, recall and F1 of the sentences, keyed by `PAPER_COLUMNS`."""
     return flatten_scores(score_sentences(sentences, scoring))
+
+
+# ======================================
+# Fit ratings
+# ======================================
+
+
+def load_json(path: Path) -> list:
+    with open(path, "r", encoding="utf8") as f:
+        return json.load(f)
+
+
+def load_lines(path: Path) -> List[dict]:
+    with open(path, "r", encoding="utf8") as f:
+        return [json.loads(line) for line in f]
+
+
+def one_line(text: str) -> str:
+    """The text with every whitespace run as one space, the form a candidate is shown and looked up in."""
+    return " ".join(text.split())
+
+
+def is_shown(source: str, substitute: str) -> bool:
+    """Whether the judge rates a substitute: near-copies and empty ones rate lowest by rule.
+
+    A source is its tokens joined by spaces, so a copy that only spaces them otherwise is a copy too.
+    """
+    is_respaced = without_spaces(source).casefold() == without_spaces(substitute).casefold()
+    return bool(one_line(substitute)) and not is_respaced and copy_class(source, substitute) == CLEAN
+
+
+def substitute_rating(source: str, substitute: str, ratings: dict) -> int:
+    """The rating of one substitute: its text's, or the lowest for a near-copy or an empty reply."""
+    return ratings[one_line(substitute)] if is_shown(source, substitute) else LOWEST
+
+
+def substitutes_path(config: dict, run_map: dict, tier: str, dataset: str, variant: str) -> Path:
+    """A variant's substitutes at the judge config's seed; a tracked stored variant reads the earlier experiment's."""
+    fields = {"tier": tier, "dataset": dataset, "variant": variant, "seed": config["seed"]}
+    if tier == "tracked" and variant in config["stored_variants"]:
+        template = config["stored_substitutes"][dataset]
+        fields["variant"] = config["stored_variants"][variant]
+    else:
+        template = run_map["paths"]["substitutes"]
+    return REPO_DIR / template.format(**fields)
+
+
+# ======================================
+# Paired sentence bootstrap
+# ======================================
+
+
+class Estimate(NamedTuple):
+    """A value on all sentences and on each resample of them."""
+
+    value: float
+    draws: np.ndarray
+
+    def minus(self, other: "Estimate") -> "Estimate":
+        return Estimate(self.value - other.value, self.draws - other.draws)
+
+    def columns(self, name: str) -> dict:
+        """The value and its 95% interval as three table columns."""
+        low, high = np.percentile(self.draws, TAILS)
+        return {name: self.value, f"{name}_low": float(low), f"{name}_high": float(high)}
+
+
+@lru_cache(maxsize=None)
+def resample_weights(count: int) -> np.ndarray:
+    """How often each resample draws each of count sentences, the sentences themselves as the first row.
+
+    The same count gives the same draws, so values read on one set of sentences are paired.
+    """
+    draws = np.random.default_rng(RESAMPLING_SEED).multinomial(count, np.full(count, 1 / count), size=RESAMPLES)
+    return np.vstack([np.ones(count, dtype=int), draws]).astype(np.float64)
+
+
+def estimate(count: int, statistic: Callable[[np.ndarray], np.ndarray]) -> Estimate:
+    """A statistic of the weights of count sentences, on all of them and on every resample."""
+    values = statistic(resample_weights(count))
+    return Estimate(float(values[0]), values[1:])
+
+
+def mean_estimate(sentences: np.ndarray, rows_by_seed: List[List[tuple]]) -> Estimate:
+    """The mean of a value over entities, averaged over seeds; rows are (sentence index, value).
+
+    Args:
+        sentences: The indices of the sentences that are resampled, every row's among them.
+        rows_by_seed: One list of rows per seed.
+    """
+    position = {int(sentence): i for i, sentence in enumerate(sentences)}
+    count = len(position)
+
+    def statistic(weights: np.ndarray) -> np.ndarray:
+        means = []
+        for rows in rows_by_seed:
+            places = [position[sentence] for sentence, _ in rows]
+            totals = np.bincount(places, [value for _, value in rows], count)
+            means.append((weights @ totals) / (weights @ np.bincount(places, minlength=count)))
+        return np.mean(means, axis=0)
+
+    return estimate(count, statistic)

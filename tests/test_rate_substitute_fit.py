@@ -1,20 +1,28 @@
+import json
 import sys
+from contextlib import nullcontext
 from pathlib import Path
 
 import pytest
 
 PROGRAMME_DIR = Path(__file__).resolve().parents[1] / "experiments" / "programmes" / "substitution-evaluation"
 sys.path.insert(0, str(PROGRAMME_DIR / "prompt-language-effect"))
+sys.path.insert(0, str(PROGRAMME_DIR.parents[1] / "tools"))
 
+from analysis_helpers import substitute_rating  # noqa: E402
+
+import rate_substitute_fit  # noqa: E402
 from rate_substitute_fit import (  # noqa: E402
     batch_gaps,
+    batch_key,
     build_gaps,
     parse_ratings,
+    rate_batch,
+    rate_calls,
     rating_request,
     repeated_batches,
     shuffled_candidates,
     split_at_entity,
-    substitute_rating,
 )
 
 EXAMPLE = {
@@ -45,6 +53,20 @@ def example_gaps():
         "qwen-native": [record(0, 0, 1, "Ana Novak", "ime", "Maja  Kos"), record(1, 3, 3, "Bled", "mesto", " ")],
     }
     return build_gaps("toy", [EXAMPLE], substitutes, PERSONS, ["Mary Smith", "Bob"])
+
+
+def test_grouped_gaps_hold_only_their_groups_substitutes_and_share_the_references():
+    substitutes = {
+        "a": [record(0, 0, 1, "Ana Novak", "ime", "Mary Smith")],
+        "b": [record(0, 0, 1, "Ana Novak", "ime", "Maja Kos")],
+    }
+
+    one, two = build_gaps("toy", [EXAMPLE], substitutes, PERSONS, ["Mary Smith", "Jane Roe"], {"1": ["a"], "2": ["b"]})
+
+    # the English name is one that no group's model gave, so both groups show the same
+    assert one["candidates"] == ["Ana Novak", "Jane Roe", "Mary Smith"]
+    assert two["candidates"] == ["Ana Novak", "Jane Roe", "Maja Kos"]
+    assert all(len({gap["group"] for gap in batch}) == 1 for batch in batch_gaps([one, two], size=20))
 
 
 def test_split_at_entity_cuts_the_text_at_the_entitys_own_place():
@@ -92,6 +114,42 @@ def test_parse_ratings_rejects_a_missing_repeated_or_out_of_range_rating(line):
     person, _ = example_gaps()
     with pytest.raises(ValueError, match="task 1"):
         parse_ratings({"tasks": [{"number": 1, "ratings": line}]}, [person], order=0)
+
+
+@pytest.mark.parametrize(
+    "models, tasks",
+    [(["toy"], []), (["older-toy", "toy"], [{"number": 1, "ratings": "A3 B3 C3 D3"}, {"number": 2, "ratings": "A3 B3 C3"}])],
+)
+def test_a_declined_call_is_kept_without_ratings_and_not_asked_again(monkeypatch, models, tasks):
+    usage = dict.fromkeys(["input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens"], 1)
+    asked = []
+
+    def declined_reply(*call):
+        asked.append(call)
+        reply = {"structured_output": {"tasks": tasks}, "usage": usage, "total_cost_usd": 0.1}
+        return {**reply, "modelUsage": dict.fromkeys(models, {})}
+
+    monkeypatch.setattr(rate_substitute_fit, "ask_claude", declined_reply)
+
+    rated = rate_batch(example_gaps(), 0, {"model": "toy", "effort": "high", "timeout_seconds": 1, "attempts": 3})
+
+    assert rated["gaps"] == []
+    assert len(asked) == 1
+
+
+@pytest.mark.parametrize("saved_declines, stops", [(0, False), (1, True)])
+def test_the_declined_limit_counts_every_start_against_all_calls(monkeypatch, tmp_path, saved_declines, stops):
+    batches = [[{"dataset": "toy", "sentence_index": i, "entity_index": 0, "candidates": ["Bled"]}] for i in range(20)]
+    paths = {0: tmp_path / "order0.jsonl"}
+    # an earlier start saved all calls but the last, which is declined now: one in 20 is allowed, two are not
+    lines = [{"key": batch_key(batch), "order": 0, "gaps": batch if i >= saved_declines else []} for i, batch in enumerate(batches[:-1])]
+    paths[0].write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf8")
+    monkeypatch.setattr(rate_substitute_fit, "rate_batch", lambda batch, order, config: {"order": order, "gaps": []})
+
+    with pytest.raises(RuntimeError, match="declined 2 of 20") if stops else nullcontext():
+        rate_calls({0: batches}, paths, {"workers": 1})
+
+    assert len(paths[0].read_text(encoding="utf8").splitlines()) == 20
 
 
 def test_a_near_copy_and_an_empty_substitute_rate_lowest():

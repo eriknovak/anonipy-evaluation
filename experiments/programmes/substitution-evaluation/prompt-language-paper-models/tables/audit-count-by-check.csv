@@ -1,0 +1,9 @@
+check,count,expected,note
+rows shared between splits,,0,no training or tuning split: every model is used as released
+fewest rows per cell,101,,"DeepSeek-R1-8B, SSJ500k, organization: entities rated, one variant at one seed"
+fewest rows per both-rated cell,22,,"SmolLM2-1.7B, SSJ500k, organization: entities the judge rated under both prompts"
+fewest seeds per configuration,1,,fit rating at seed 0; every other value is averaged over 3 seeds
+tracked generation and prediction sets,384,384,"one generation and one prediction per new variant, dataset and seed"
+judge calls,376,,"28 of them repeats, 2 declined by the safety filter, 3 failed attempts, 3060807 input and 1361847 output tokens"
+rated entities,6817,6856,each entity once per group; the missing ones sit in the declined calls
+scratch runs,0,,no clause reads a scratch file

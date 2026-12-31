@@ -1,0 +1,17 @@
+model,weights,download_gigabytes,paper_framework,paper_protected_f1,paper_copied_substitutes,paper_echoes_with_language
+llama3-8b,meta-llama/Meta-Llama-3-8B-Instruct,16.1,transformers,0.7822,10,2
+qwen2.5-14b,Qwen/Qwen2.5-14B-Instruct,29.5,ollama,0.7809,19,0
+llama3.3-70b,RedHatAI/Llama-3.3-70B-Instruct-FP8-dynamic,72.7,ollama,0.7714,17,0
+qwen2.5-7b,Qwen/Qwen2.5-7B-Instruct,15.2,transformers,0.7653,28,2
+olmo2-7b,allenai/OLMo-2-1124-7B-Instruct,14.6,ollama,0.7504,48,3
+llama3.1-8b,meta-llama/Llama-3.1-8B-Instruct,16.1,ollama,0.7384,17,2
+llama3.2-3b,meta-llama/Llama-3.2-3B-Instruct,6.4,transformers,0.7164,32,0
+dolphin3-8b,dphn/Dolphin3.0-Llama3.1-8B,16.1,ollama,0.6804,24,46
+deepseek-r1-8b,deepseek-ai/DeepSeek-R1-Distill-Llama-8B,16.1,ollama,0.5813,43,58
+mistral-openorca-7b,Open-Orca/Mistral-7B-OpenOrca,14.5,ollama,0.5808,12,229
+llama3.2-1b,meta-llama/Llama-3.2-1B-Instruct,2.5,transformers,0.5645,117,6
+phi4-14b,microsoft/phi-4,29.3,ollama,0.5559,30,1
+smollm2-1.7b,HuggingFaceTB/SmolLM2-1.7B-Instruct,3.4,transformers,0.3156,934,111
+mistral-7b,mistralai/Mistral-7B-Instruct-v0.3,14.5,transformers,0.2839,25,80
+smollm2-360m,HuggingFaceTB/SmolLM2-360M-Instruct,0.7,transformers,0.1224,769,566
+smollm2-135m,HuggingFaceTB/SmolLM2-135M-Instruct,0.3,transformers,0.0077,111,1334
