@@ -5,6 +5,9 @@ import pytest
 
 PROGRAMME_DIR = Path(__file__).resolve().parents[1] / "experiments" / "programmes" / "substitution-evaluation"
 sys.path.insert(0, str(PROGRAMME_DIR / "prompt-language-effect"))
+sys.path.insert(0, str(PROGRAMME_DIR.parents[1] / "tools"))
+
+from analysis_helpers import substitute_rating  # noqa: E402
 
 import rate_substitute_fit  # noqa: E402
 from rate_substitute_fit import (  # noqa: E402
@@ -16,7 +19,6 @@ from rate_substitute_fit import (  # noqa: E402
     repeated_batches,
     shuffled_candidates,
     split_at_entity,
-    substitute_rating,
 )
 
 EXAMPLE = {

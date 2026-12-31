@@ -50,9 +50,20 @@ from tqdm import tqdm
 EXPERIMENT_DIR = Path(__file__).resolve().parent
 sys.path.insert(0, str(EXPERIMENT_DIR.parents[2] / "tools"))
 
-from analysis_helpers import REPO_DIR, config_experiment, file_sha256, git_value, record_branch  # noqa: E402
-
-from src.utils.substitute_metrics import CLEAN, copy_class, without_spaces  # noqa: E402
+from analysis_helpers import (  # noqa: E402
+    HIGHEST,
+    LOWEST,
+    REPO_DIR,
+    config_experiment,
+    file_sha256,
+    git_value,
+    is_shown,
+    load_json,
+    load_lines,
+    one_line,
+    record_branch,
+    substitutes_path,
+)
 
 
 # ======================================
@@ -63,7 +74,6 @@ from src.utils.substitute_metrics import CLEAN, copy_class, without_spaces  # no
 CONFIG_PATH = EXPERIMENT_DIR / "configs" / "judge-substitute-fit.yaml"
 GAP = "[GAP]"
 LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-LOWEST, HIGHEST = 1, 5
 # the candidate orders: 0 rates every gap, 1 repeats a few calls in another order
 ORDERS = (0, 1)
 # a titled reference name would be rated for its title
@@ -113,11 +123,6 @@ REPLY_SCHEMA = {
 # ======================================
 
 
-def one_line(text: str) -> str:
-    """The text with every whitespace run as one space, the form a candidate is shown and looked up in."""
-    return " ".join(text.split())
-
-
 def seeded(*parts) -> random.Random:
     """A random generator fixed by its parts, the same on every machine."""
     return random.Random(hashlib.sha256(":".join(map(str, parts)).encode()).hexdigest())
@@ -138,15 +143,6 @@ def split_at_entity(example: dict, start: int, end: int) -> tuple:
         offsets.append((found, position))
     first, last = offsets[start][0], offsets[end][1]
     return example["text"][:first], example["text"][first:last], example["text"][last:]
-
-
-def is_shown(source: str, substitute: str) -> bool:
-    """Whether the judge rates a substitute: near-copies and empty ones rate lowest by rule.
-
-    A source is its tokens joined by spaces, so a copy that only spaces them otherwise is a copy too.
-    """
-    is_respaced = without_spaces(source).casefold() == without_spaces(substitute).casefold()
-    return bool(one_line(substitute)) and not is_respaced and copy_class(source, substitute) == CLEAN
 
 
 def build_gaps(
@@ -309,11 +305,6 @@ def parse_ratings(reply: dict, batch: Sequence[dict], order: int) -> List[Dict[s
     return rated
 
 
-def substitute_rating(source: str, substitute: str, ratings: Dict[str, int]) -> int:
-    """The rating of one substitute: its text's, or the lowest for a near-copy or an empty reply."""
-    return ratings[one_line(substitute)] if is_shown(source, substitute) else LOWEST
-
-
 def ask_claude(message: str, model: str, effort: str, timeout: int) -> dict:
     """Asks Claude one message through `claude -p` and returns its result object.
 
@@ -374,27 +365,6 @@ def batch_key(batch: Sequence[dict]) -> str:
 # ======================================
 # Inputs
 # ======================================
-
-
-def load_json(path: Path) -> list:
-    with open(path, "r", encoding="utf8") as f:
-        return json.load(f)
-
-
-def load_lines(path: Path) -> List[dict]:
-    with open(path, "r", encoding="utf8") as f:
-        return [json.loads(line) for line in f]
-
-
-def substitutes_path(config: dict, run_map: dict, tier: str, dataset: str, variant: str) -> Path:
-    """A variant's substitutes at the rated seed; a tracked stored variant reads the earlier experiment's."""
-    fields = {"tier": tier, "dataset": dataset, "variant": variant, "seed": config["seed"]}
-    if tier == "tracked" and variant in config["stored_variants"]:
-        template = config["stored_substitutes"][dataset]
-        fields["variant"] = config["stored_variants"][variant]
-    else:
-        template = run_map["paths"]["substitutes"]
-    return REPO_DIR / template.format(**fields)
 
 
 def english_person_names(test_set: Sequence[dict], labels: Sequence[str]) -> List[str]:

@@ -162,3 +162,12 @@ concluded:
 - **Why**: Copies and empty replies rate 1 by rule. In the paper's runs the smallest models copied or repeated the source in over half of their replies, so a higher mean there can mean fewer failures rather than a better fit.
 - **History**:
   - 2026-12-17 (before runs) first version, from the design review
+
+### D7 — Leave the entities of declined judge calls unrated
+
+- **Decision**: A judge call that Claude's safety filter stops, or hands to another model, is saved without ratings and not sent again. Its entities are left out under both prompts of each model it covers. Two of 348 calls were declined, so 39 Italian entities of Synthetic PII have no rating for the eight models of group 2.
+- **Why**: Sending the same call again until the filter lets it through would work around the filter, and a second judge would put two scales in one comparison. Each model loses the same entities under both prompts, so its paired difference stays paired.
+- **Alternatives**:
+  - Rate the 39 entities with another model — it fills the gap, but with another judge's scale.
+- **History**:
+  - 2026-12-18 (after runs) first version, after the safety filter stopped the tracked rating twice

@@ -30,13 +30,19 @@ from datachart.charts import ForestChart  # noqa: E402
 
 from analysis_helpers import (  # noqa: E402
     REPO_DIR,
+    Estimate,
     dataset_fields_rows,
     dataset_statistics_rows,
     dataset_summary_rows,
+    estimate,
+    load_json,
+    load_lines,
     load_runs,
+    mean_estimate,
+    substitute_rating,
+    substitutes_path,
 )
 from create_assets import FULL_WIDTH, Claim, save_figure  # noqa: E402
-from rate_substitute_fit import load_json, load_lines, substitute_rating, substitutes_path  # noqa: E402
 from table_rules import save_table  # noqa: E402
 
 from src.utils.substitute_metrics import CLEAN, COPIED, TOP_COUNT, protected_counts, substitute_rows  # noqa: E402
@@ -65,10 +71,7 @@ LANGUAGES = ["Slovene", "German", "Dutch", "French", "Italian", "Greek"]
 # the order the prompts are listed in
 PROMPTS = {"english": "English", "named": "language-naming", "native": "translated", "english-request": "request-form English"}
 
-RESAMPLES = 10_000
-RESAMPLING_SEED = 0
 RESAMPLE_BATCH = 1000
-TAILS = (2.5, 97.5)
 
 GREEK = re.compile(r"[Ͱ-Ͽἀ-῿]")
 LATIN = re.compile(r"[A-Za-z]")
@@ -165,51 +168,6 @@ LANGUAGE_CUTS = [Cut(language.lower(), lambda record, language=language: record[
 # ======================================
 
 
-class Estimate(NamedTuple):
-    """A value on all sentences and on each resample of them."""
-
-    value: float
-    draws: np.ndarray
-
-    def minus(self, other: "Estimate") -> "Estimate":
-        return Estimate(self.value - other.value, self.draws - other.draws)
-
-    def columns(self, name: str) -> dict:
-        """The value and its 95% interval as three table columns."""
-        low, high = np.percentile(self.draws, TAILS)
-        return {name: self.value, f"{name}_low": float(low), f"{name}_high": float(high)}
-
-
-@lru_cache(maxsize=None)
-def sentence_weights(dataset: str) -> np.ndarray:
-    """How often each resample draws each non-English sentence, the sentences themselves as the first row."""
-    count = len(read_sentences(dataset))
-    draws = np.random.default_rng(RESAMPLING_SEED).multinomial(count, np.full(count, 1 / count), size=RESAMPLES)
-    return np.vstack([np.ones(count, dtype=int), draws]).astype(np.float64)
-
-
-def estimate(dataset: str, statistic: Callable[[np.ndarray], np.ndarray]) -> Estimate:
-    """A statistic of sentence weights on all sentences and on every resample."""
-    values = statistic(sentence_weights(dataset))
-    return Estimate(float(values[0]), values[1:])
-
-
-def mean_estimate(dataset: str, rows_by_seed: List[List[tuple]]) -> Estimate:
-    """The mean of a value over entities, averaged over seeds; rows are (sentence index, value)."""
-    position = {int(sentence): i for i, sentence in enumerate(read_sentences(dataset))}
-    count = len(position)
-
-    def statistic(weights: np.ndarray) -> np.ndarray:
-        means = []
-        for rows in rows_by_seed:
-            places = [position[sentence] for sentence, _ in rows]
-            totals = np.bincount(places, [value for _, value in rows], count)
-            means.append((weights @ totals) / (weights @ np.bincount(places, minlength=count)))
-        return np.mean(means, axis=0)
-
-    return estimate(dataset, statistic)
-
-
 @lru_cache(maxsize=None)
 def detection_estimate(dataset: str, variant: str) -> Estimate:
     """Protected exact F1, averaged over seeds."""
@@ -218,7 +176,7 @@ def detection_estimate(dataset: str, variant: str) -> Estimate:
         tp, fp, fn = np.moveaxis(np.einsum("bs,ksc->kbc", weights, detection_counts(dataset, variant)), -1, 0)
         return (2 * tp / (2 * tp + fp + fn)).mean(axis=0)
 
-    return estimate(dataset, statistic)
+    return estimate(len(read_sentences(dataset)), statistic)
 
 
 def top_five_estimate(dataset: str, variant: str, cut: Cut) -> Estimate:
@@ -239,7 +197,7 @@ def top_five_estimate(dataset: str, variant: str, cut: Cut) -> Estimate:
             shares.append(np.concatenate(top))
         return np.mean(shares, axis=0)
 
-    share = estimate(dataset, statistic)
+    share = estimate(len(read_sentences(dataset)), statistic)
     # a resample repeats frequent substitutes, so its share runs high
     return share._replace(draws=share.draws - share.draws.mean() + share.value)
 
@@ -257,7 +215,7 @@ def fit_estimate(dataset: str, variant: str, cut: Cut) -> Estimate:
         if cut.keeps(record):
             gap = ratings(0)[(dataset, record["sentence_index"], record["entity_index"])]
             rows.append((record["sentence_index"], substitute_rating(record["original_text"], record["generated_text"], gap["ratings"])))
-    return mean_estimate(dataset, [rows])
+    return mean_estimate(read_sentences(dataset), [rows])
 
 
 def model_variants(model: str) -> List[str]:
@@ -348,7 +306,7 @@ def trait_estimates(dataset: str, variant: str) -> Dict[str, Estimate]:
     by_seed = [read_substitutes(dataset, variant, seed) for seed in SEEDS]
 
     def share(keeps: Callable[[dict], bool], holds: Callable[[dict], bool]) -> Estimate:
-        return mean_estimate(dataset, [[(r["sentence_index"], holds(r)) for r in records if keeps(r)] for records in by_seed])
+        return mean_estimate(read_sentences(dataset), [[(r["sentence_index"], holds(r)) for r in records if keeps(r)] for records in by_seed])
 
     traits = {"english_name_share": share(PERSON.keeps, lambda r: r["substitute"] in names)}
     if dataset == MAIN_DATASET:
