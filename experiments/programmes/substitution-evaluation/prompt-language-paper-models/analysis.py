@@ -218,6 +218,11 @@ def mean_of(dataset: str, rows: list) -> Estimate:
     return mean_estimate(read_sentences(dataset), [rows])
 
 
+def fit_difference(pairs: list, dataset: str) -> Estimate:
+    """The translated prompt's mean fit minus the language-naming one's, on the same entities."""
+    return mean_of(dataset, [(p.sentence, p.native) for p in pairs]).minus(mean_of(dataset, [(p.sentence, p.named) for p in pairs]))
+
+
 def fit_columns(dataset: str, model: str, group: str, cut: Cut) -> dict:
     """A model's fit under each prompt, their paired difference and the two views of D6."""
     pairs = rated_pairs(dataset, model, group, cut)
@@ -228,7 +233,7 @@ def fit_columns(dataset: str, model: str, group: str, cut: Cut) -> dict:
         "entities": len(pairs),
         **named.columns("named_fit"),
         **native.columns("native_fit"),
-        **native.minus(named).columns("difference"),
+        **fit_difference(pairs, dataset).columns("difference"),
         "named_rule_share": float(np.mean([not p.named_shown for p in pairs])),
         "native_rule_share": float(np.mean([not p.native_shown for p in pairs])),
         "both_rated_entities": len(both),
@@ -486,11 +491,6 @@ def reading(clause: str, qualifier: str, result: Estimate) -> dict:
             "ci_high": values["value_high"], "bar": None, "margin": None, "outcome": "answered"}
 
 
-def fit_difference(dataset: str, model: str) -> Estimate:
-    pairs = rated_pairs(dataset, model, group_of(model), ALL)
-    return mean_of(dataset, [(p.sentence, p.native) for p in pairs]).minus(mean_of(dataset, [(p.sentence, p.named) for p in pairs]))
-
-
 def clause_reading_rows() -> list:
     """The readings each clause is answered by, as the translated prompt minus the language-naming one."""
     rows = []
@@ -498,7 +498,7 @@ def clause_reading_rows() -> list:
     # Q1, Q2: each model's fit rating
     for clause, dataset in (("Q1", "synthetic-pii"), ("Q2", "ssj500k")):
         for model, name in MODELS.items():
-            rows.append(reading(clause, f"{name}, {DATASETS[dataset]}, translated minus language-naming prompt, fit rating", fit_difference(dataset, model)))
+            rows.append(reading(clause, f"{name}, {DATASETS[dataset]}, translated minus language-naming prompt, fit rating", fit_difference(rated_pairs(dataset, model, group_of(model), ALL), dataset)))
 
     # Q3: the order of the 18 models
     rows.append(reading("Q3", "Spearman correlation of the 18 models' order by protected exact F1 under the two prompts", rank_correlation()))

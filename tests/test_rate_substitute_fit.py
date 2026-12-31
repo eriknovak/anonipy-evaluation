@@ -1,4 +1,6 @@
+import json
 import sys
+from contextlib import nullcontext
 from pathlib import Path
 
 import pytest
@@ -12,9 +14,11 @@ from analysis_helpers import substitute_rating  # noqa: E402
 import rate_substitute_fit  # noqa: E402
 from rate_substitute_fit import (  # noqa: E402
     batch_gaps,
+    batch_key,
     build_gaps,
     parse_ratings,
     rate_batch,
+    rate_calls,
     rating_request,
     repeated_batches,
     shuffled_candidates,
@@ -131,6 +135,21 @@ def test_a_declined_call_is_kept_without_ratings_and_not_asked_again(monkeypatch
 
     assert rated["gaps"] == []
     assert len(asked) == 1
+
+
+@pytest.mark.parametrize("saved_declines, stops", [(0, False), (1, True)])
+def test_the_declined_limit_counts_every_start_against_all_calls(monkeypatch, tmp_path, saved_declines, stops):
+    batches = [[{"dataset": "toy", "sentence_index": i, "entity_index": 0, "candidates": ["Bled"]}] for i in range(20)]
+    paths = {0: tmp_path / "order0.jsonl"}
+    # an earlier start saved all calls but the last, which is declined now: one in 20 is allowed, two are not
+    lines = [{"key": batch_key(batch), "order": 0, "gaps": batch if i >= saved_declines else []} for i, batch in enumerate(batches[:-1])]
+    paths[0].write_text("".join(json.dumps(line) + "\n" for line in lines), encoding="utf8")
+    monkeypatch.setattr(rate_substitute_fit, "rate_batch", lambda batch, order, config: {"order": order, "gaps": []})
+
+    with pytest.raises(RuntimeError, match="declined 2 of 20") if stops else nullcontext():
+        rate_calls({0: batches}, paths, {"workers": 1})
+
+    assert len(paths[0].read_text(encoding="utf8").splitlines()) == 20
 
 
 def test_a_near_copy_and_an_empty_substitute_rate_lowest():

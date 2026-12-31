@@ -362,6 +362,43 @@ def batch_key(batch: Sequence[dict]) -> str:
     return hashlib.sha256(json.dumps(content, ensure_ascii=False).encode()).hexdigest()
 
 
+def saved_calls(work: Dict[int, List[List[dict]]], paths: Dict[int, Path]) -> List[dict]:
+    """The saved lines of the wanted calls, from every start so far."""
+    wanted = {order: {batch_key(batch) for batch in batches} for order, batches in work.items()}
+    return [line for order, path in paths.items() if path.exists() for line in load_lines(path) if line["key"] in wanted[order]]
+
+
+def unsaved_calls(work: Dict[int, List[List[dict]]], paths: Dict[int, Path]) -> List[tuple]:
+    """The wanted calls no earlier start saved, each as (order, batch)."""
+    saved = {(line["order"], line["key"]) for line in saved_calls(work, paths)}
+    return [(order, batch) for order, batches in work.items() for batch in batches if (order, batch_key(batch)) not in saved]
+
+
+def rate_calls(work: Dict[int, List[List[dict]]], paths: Dict[int, Path], config: dict) -> None:
+    """Rates the unsaved calls side by side, saving each one as it returns.
+
+    Raises:
+        RuntimeError: If the declined calls of every start pass their share of all wanted calls.
+    """
+    total = sum(map(len, work.values()))
+    declined = sum(not line["gaps"] for line in saved_calls(work, paths))
+    with ThreadPoolExecutor(config["workers"]) as pool:
+        calls = {pool.submit(rate_batch, batch, order, config): (order, batch) for order, batch in unsaved_calls(work, paths)}
+        try:
+            for call in tqdm(as_completed(calls), total=len(calls), desc="rating calls"):
+                order, batch = calls[call]
+                rated_call = call.result()
+                with open(paths[order], "a", encoding="utf8") as f:
+                    f.write(json.dumps({"key": batch_key(batch), **rated_call}, ensure_ascii=False) + "\n")
+                declined += not rated_call["gaps"]
+                if declined > DECLINED_LIMIT * total:
+                    raise RuntimeError(f"the judge declined {declined} of {total} calls")
+        except BaseException:
+            # drop the queued calls on any stop, an interrupt included
+            pool.shutdown(wait=False, cancel_futures=True)
+            raise
+
+
 # ======================================
 # Inputs
 # ======================================
@@ -435,10 +472,7 @@ def main(args):
     work = {0: batches, 1: repeated_batches(batches, config["repeat_calls"])}
     paths = {order: REPO_DIR / config["ratings"].format(tier=args.tier, order=order) for order in ORDERS}
 
-    # skip the calls an earlier start already saved
-    saved = {order: {line["key"] for line in load_lines(path)} if path.exists() else set() for order, path in paths.items()}
-    todo = [(order, batch) for order in ORDERS for batch in work[order] if batch_key(batch) not in saved[order]]
-    print(f"[rate] {len(gaps)} gaps, {sum(map(len, work.values()))} calls, {len(todo)} left to make")
+    print(f"[rate] {len(gaps)} gaps, {sum(map(len, work.values()))} calls, {len(unsaved_calls(work, paths))} left to make")
 
     # tag the run as launch.md asks
     mlflow.set_tracking_uri(os.environ["MLFLOW_TRACKING_URI"])
@@ -465,29 +499,13 @@ def main(args):
         )
         mlflow.log_dict(input_digests, "substitutes_sha256.json")
 
-        # rate the calls side by side, saving each one as it returns
+        # rate the calls an earlier start did not save
         for path in paths.values():
             path.parent.mkdir(parents=True, exist_ok=True)
-        declined = 0
-        with ThreadPoolExecutor(config["workers"]) as pool:
-            calls = {pool.submit(rate_batch, batch, order, config): (order, batch) for order, batch in todo}
-            try:
-                for call in tqdm(as_completed(calls), total=len(calls), desc="rating calls"):
-                    order, batch = calls[call]
-                    rated_call = call.result()
-                    with open(paths[order], "a", encoding="utf8") as f:
-                        f.write(json.dumps({"key": batch_key(batch), **rated_call}, ensure_ascii=False) + "\n")
-                    declined += not rated_call["gaps"]
-                    if declined > DECLINED_LIMIT * len(calls):
-                        raise RuntimeError(f"the judge declined {declined} of {len(calls)} calls")
-            except BaseException:
-                # drop the queued calls on any stop, an interrupt included
-                pool.shutdown(wait=False, cancel_futures=True)
-                raise
+        rate_calls(work, paths, config)
 
         # log the use and the ratings of every start of this run
-        wanted = {order: {batch_key(batch) for batch in work[order]} for order in ORDERS}
-        lines = [line for order, path in paths.items() for line in load_lines(path) if line["key"] in wanted[order]]
+        lines = saved_calls(work, paths)
         mlflow.log_metrics(
             {
                 "calls": len(lines),

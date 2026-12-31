@@ -74,10 +74,18 @@ def test_the_prompt_experiment_changes_only_the_prompt_of_each_model():
         assert settings == earlier_settings[settings["model"]]
 
 
-def test_the_paper_models_differ_only_in_the_prompt_and_every_one_is_rated_in_one_group():
+def test_model_weights_sizes_the_older_weight_files_when_a_repo_has_no_safetensors(monkeypatch, tmp_path):
+    (tmp_path / "pytorch_model-00001-of-00001.bin").write_bytes(b"0" * 2048)
+    monkeypatch.setattr(generation, "snapshot_download", lambda *args, **kwargs: str(tmp_path))
+
+    _, gigabytes = generation.model_weights("Open-Orca/Mistral-7B-OpenOrca")
+
+    assert gigabytes == pytest.approx(2048 / generation.BYTES_PER_GIGABYTE)
+
+
+def test_the_paper_models_differ_only_in_the_prompt():
     configs = EXPERIMENT_DIR.parent / "prompt-language-paper-models" / "configs"
     run_map = yaml.safe_load((configs / "ablation-translated-prompt.yaml").read_text(encoding="utf8"))
-    judge = yaml.safe_load((configs / "judge-substitute-fit.yaml").read_text(encoding="utf8"))
     declared = yaml.safe_load((configs.parent / "variants.yaml").read_text(encoding="utf8"))["variants"]
     parent = yaml.safe_load((PROMPT_DIR / "configs" / "ablation-prompt-language.yaml").read_text(encoding="utf8"))
 
@@ -86,5 +94,12 @@ def test_the_paper_models_differ_only_in_the_prompt_and_every_one_is_rated_in_on
     for name in (n for n in declared if n.endswith("-named")):
         named, native = run_map["variants"][name], run_map["variants"][name.replace("-named", "-native")]
         assert {**named, "prompt": "native"} == native and named["prompt"] == "named"
+
+
+def test_every_paper_model_variant_is_rated_in_one_group():
+    folder = EXPERIMENT_DIR.parent / "prompt-language-paper-models"
+    judge = yaml.safe_load((folder / "configs" / "judge-substitute-fit.yaml").read_text(encoding="utf8"))
+    declared = yaml.safe_load((folder / "variants.yaml").read_text(encoding="utf8"))["variants"]
+
     rated = [v for members in judge["groups"].values() for v in members if v not in judge["stored_variants"]]
     assert sorted(rated) == sorted(declared)
