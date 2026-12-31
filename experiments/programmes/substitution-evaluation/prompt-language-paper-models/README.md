@@ -8,7 +8,7 @@ base_commit: ab870c9
 status: concluded
 kind:
 ticket:
-pr:
+pr: https://github.com/eriknovak/anonipy-evaluation/pull/8
 mlflow: http://localhost:5050/#/experiments/6
 builds_on: [prompt-language-effect, paper-table-copy-charge]
 varies: []
