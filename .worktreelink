@@ -1,0 +1,8 @@
+# Untracked paths every git worktree shares with the main checkout.
+data/evaluation/
+data/E3-JSI/
+data/conll2003/
+models/E3-JSI/
+models/conll2003/
+.env
+data/experiments/
