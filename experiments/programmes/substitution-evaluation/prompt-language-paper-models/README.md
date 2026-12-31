@@ -253,3 +253,24 @@ concluded:
 - **History**:
   - 2026-12-31 first result, analysis pass 2, added after the results were seen
   - 2026-12-31 title and caveats revised after an outside review; no value changed
+
+### F6 — The judge rates both groups of models on one scale and repeats most of its ratings · supporting F1
+
+- **Summary**: Gemma3-12B's substitutes, rated in both groups of models, get mean ratings within 0.05 points of each other on either dataset.
+- **Runs**: 7f42229ad9d743a5b1186776f84cb0a5, 7e3c8cd3faf34449838e93306ee7bb90, 0f6092708c4142508aedf5ea77ec62b6
+- **Result**: [ratings of the original entity, an English name and Gemma3-12B in each group, with the agreement of repeated calls](tables/judge-checks-by-group.csv)
+- **Reading**:
+  - **The judge tells known good and known bad cases apart.** It rates the original entity 4.9 on Synthetic PII and 4.7 on SSJ500k, and a planted English name between 2.3 and 2.6. Asked again with the candidates in another order, it repeats 70% to 78% of its ratings and stays within one point on over 99%.
+  - **This supports the fit differences ([F1]), and it makes models of different groups comparable.** Each model's two prompts are rated in the same call. The repeat agreement is below the 82% to 88% of the earlier experiment, whose calls held fewer candidates per entity.
+  - **A human reader could overturn it.** The checks show that the judge is consistent and follows its instruction, not that people would agree with it.
+- **History**:
+  - 2026-12-31 first result, from the checks the plan lists beside the clauses
+
+### F7 — The share of copied substitutes differs from the paper's own runs · minor
+
+- **Summary**: Llama3.1-8B copies or nearly copies 6.6% of entities here against 1.6% in the paper, while SmolLM2-360M falls from 59.5% to 40.0%.
+- **Runs**: 22867f35a8214902b1b918bb8761217e, 5d4a9ccd58fb47c788dc9be0f3127692
+- **Result**: [share charged as any kind of copy, here and in the paper's stored run, over all seven languages](tables/substitute-traits-by-variant.csv)
+- **Reading**: The share is lower here for nine models and higher for seven, so the values describe the models as run in one engine with a fixed reply format ([D1]), not the paper's table.
+- **History**:
+  - 2026-12-31 first result, from the checks the plan lists beside the clauses
