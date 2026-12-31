@@ -5,7 +5,7 @@ short: Translated prompt, 16 models
 category: methods
 branch: exp/prompt-language-paper-models
 base_commit: ab870c9
-status: running
+status: concluded
 kind:
 ticket:
 pr:
@@ -16,14 +16,13 @@ uses: []
 tests: []
 evidence: {F1: {kind: direct}, F2: {kind: direct}, F3: {kind: direct}}
 types: [ablation]
-concluded:
+concluded: 2026-12-31
 ---
 # Does translating the prompt into the language of the text help the paper's other 16 models?
 
 ## TL;DR
 
-- **Hypothesis**: open — whether a translated prompt helps the paper's other 16 models is not measured yet.
-- **Next**: generate the substitutes of 16 models under two prompts, then have Claude Opus rate them
+- **Hypothesis**: answered — against naming the language in English, translating the prompt lowers the fit of most of the 16 models, and no model clearly gains on both datasets.
 
 ## Hypothesis
 
@@ -46,7 +45,18 @@ concluded:
   - **Q4 · diagnostic · measured — What changes in the substitutes?**: read on `tables/substitute-traits-by-variant.csv`; reported as the copied share, the share charged as any kind of copy, Latin script in Greek text, English names among person substitutes and the failed replies, per model and prompt — it explains the ratings without the judge ([D1]; measured by [M2]).
   - **Verdict rule**: Q1 and Q2 both answered is answered: the record names the models whose interval lies above zero, below it or includes it, and the recommendation rests on them. A model with few rated substitutes under both prompts is named apart, since it cannot show a change. One of them answered is partial, because the claim then holds for one kind of text only. Neither answered is unanswered.
   - **Read beside the clauses, not as clauses**: how many of 32 intervals would leave out zero by chance alone; each model's charged share beside the one of its stored paper run; the judge's ratings of the original entity and of an English name, per group of models, and the agreement of repeated calls; schema-breaking, empty and cut-off replies; the judge's token use.
-- **Outcome**: open
+- **Outcome**: answered
+
+## Answer
+
+- **Answer**: No, not in general: compared with naming the language in English, translating the prompt clearly lowers the fit of 12 of the 16 models on each dataset, 11 of them on both, and no model clearly gains on both ([Q1], [Q2], [F1], [F2]).
+- **Caveat**: The ratings come from one generation and one judge model that no person checked, so the smallest changes may not hold [F1].
+- **Limitations**:
+  - One rated generation — the judge read seed 0 only ([M3]), so the intervals of [F1] and [F2] cover the choice of sentences, not a second generation.
+  - One judge, told that local names fit better — the ratings of Claude Opus ([M3]) in [F1] and [F2] cannot be read as the judgement of native readers.
+  - One wording per language — the translated prompt also differs in sentence form and never names the language ([M1]), so [F1] cannot be read as the effect of the prompt's language alone.
+  - Type words translated on SSJ500k — the translated prompt changes both the request and the type word there ([M1]), so [F2] does not separate the two.
+  - Models as run here — one engine, a fixed reply format ([D1]) and 8-bit weights for Llama3.3-70B ([D2]) mean that [F3] and [F5] cannot be read as the paper's own ranking.
 
 ## Rounds
 
@@ -57,7 +67,7 @@ concluded:
 - **Clauses**: Q1, Q2, Q3, Q4
 - **Budget**: 6 GPU hours on one GPU of the lab server, never GPU 5, and about 380 Claude Opus calls on the user's Claude plan; the judge stops at the plan's usage limit and resumes where it left off.
 - **Pre-registered at**: 3391ce4
-- **Closed**:
+- **Closed**: 2026-12-31 conclude — every clause is read: translating lowers the fit of 12 of the 16 models on each dataset, citing [F1] and [F2]
 
 ## Design
 
@@ -165,7 +175,7 @@ concluded:
 
 ### D7 — Leave the entities of declined judge calls unrated
 
-- **Decision**: A judge call that Claude's safety filter stops, or hands to another model, is saved without ratings and not sent again. Its entities are left out under both prompts of each model it covers. Two of 348 calls were declined, so 20 German and 19 Italian entities of Synthetic PII have no rating for the eight models of group 2.
+- **Decision**: A judge call that Claude's safety filter stops, or hands to another model, is saved without ratings and not sent again. Its entities are left out under both prompts of each model it covers. Two of 348 calls were declined, so 20 German and 19 Italian entities of Synthetic PII have no rating for the eight models of group 2 ([entities per language](tables/fit-by-model-and-language.csv)).
 - **Why**: Sending the same call again until the filter lets it through would work around the filter, and a second judge would put two scales in one comparison. Each model loses the same entities under both prompts, so its paired difference stays paired.
 - **Alternatives**:
   - Rate the 39 entities with another model — it fills the gap, but with another judge's scale.
@@ -205,8 +215,8 @@ concluded:
 - **Runs**: 7f42229ad9d743a5b1186776f84cb0a5, 7e3c8cd3faf34449838e93306ee7bb90, 0f6092708c4142508aedf5ea77ec62b6
 - **Result**: [fit rating of each model under both prompts, for all entities and per entity type](tables/fit-by-model.csv)
 - **Reading**:
-  - **The gains sit in locations, and many losses come with copying.** Both models that gain do so on locations, and neither gains on person names. For Llama3.2-1B the share rated 1 by rule, as a copy or an empty reply, rises from 8% to 70%. For Dolphin3-8B it rises from 2% to 34%, and most of its loss disappears on entities rated under both prompts. Llama3.2-1B and the three SmolLM2 models are named apart, with a third or less of their entities rated under both.
-  - **[Q2] is answered: no model gains on both datasets.** Llama3.2-3B, the one gain on Synthetic PII, loses here. Rated again beside these models, Gemma3-12B gains 0.30 to 0.32 points ([judge checks](tables/judge-checks-by-group.csv)), more than any of the 16. This supports [prompt-language-effect:F2].
+  - **The gains sit in locations, and many losses come with copying.** Both models that gain do so on locations, and neither gains on person names. Qwen2.5-14B and Phi-4-14B show no change clear of zero. For Llama3.2-1B the share rated 1 by rule, as a copy or an empty reply, rises from 8% to 70%. For Dolphin3-8B it rises from 2% to 34% ([traits](tables/ssj500k-substitute-traits-by-variant.csv)), and most of its loss disappears on entities rated under both prompts. Llama3.2-1B and the three SmolLM2 models are named apart, with a third or less of their entities rated under both.
+  - **[Q2] is answered: no model gains on both datasets.** Llama3.2-3B, the one gain on Synthetic PII, loses here, though not clearly on entities rated under both prompts. Rated again beside these models, Gemma3-12B gains 0.30 to 0.32 points ([judge checks](tables/judge-checks-by-group.csv)), more than any of the 16. This supports [prompt-language-effect:F2].
   - **More Slovene text could overturn the two gains.** The set holds 576 entities, and the interval of Llama3.1-8B starts just above zero; on entities rated under both prompts it includes zero. Ratings here run 0.2 to 0.3 points below the earlier record's for the same Gemma3-12B substitutes, so only differences compare across the two. The translated prompt also translates the type words here, so the two causes are not separated.
 - **Implication**: The advice to translate for Slovene holds for Gemma3-12B, not for local models in general.
 - **History**:
@@ -260,7 +270,7 @@ concluded:
 - **Runs**: 7f42229ad9d743a5b1186776f84cb0a5, 7e3c8cd3faf34449838e93306ee7bb90, 0f6092708c4142508aedf5ea77ec62b6
 - **Result**: [ratings of the original entity, an English name and Gemma3-12B in each group, with the agreement of repeated calls](tables/judge-checks-by-group.csv)
 - **Reading**:
-  - **The judge tells known good and known bad cases apart.** It rates the original entity 4.9 on Synthetic PII and 4.7 on SSJ500k, and a planted English name between 2.3 and 2.6. Asked again with the candidates in another order, it repeats 70% to 78% of its ratings and stays within one point on over 99%.
+  - **The judge tells known good and known bad cases apart.** It rates the original entity 4.9 on Synthetic PII and 4.7 on SSJ500k, and a planted English name between 2.3 and 2.6. Asked again with the candidates in another order, it repeats 70% to 78% of its ratings and stays within one point on over 99%. Its 376 calls read 3.1 million tokens and wrote 1.4 million ([audit](tables/audit-count-by-check.csv)).
   - **This supports the fit differences ([F1]), and it makes models of different groups comparable.** Each model's two prompts are rated in the same call. The repeat agreement is below the 82% to 88% of the earlier experiment, whose calls held fewer candidates per entity.
   - **A human reader could overturn it.** The checks show that the judge is consistent and follows its instruction, not that people would agree with it.
 - **History**:
@@ -274,3 +284,35 @@ concluded:
 - **Reading**: The share is lower here for nine models and higher for seven, so the values describe the models as run in one engine with a fixed reply format ([D1]), not the paper's table.
 - **History**:
   - 2026-12-31 first result, from the checks the plan lists beside the clauses
+
+## Reproduce
+
+- **Prerequisites**:
+  - **Data** the two original test sets, and the substitutes and predictions of Gemma3-12B and Gemma3-4B, in `data/experiments/`, prepared by prompt-language-effect and the experiments before it
+  - **Login** Hugging Face, with the licences of the 16 models accepted, for 268 GB of weights and the multilingual GLiNER
+  - **Login** the command-line Claude, signed in to a plan with Claude Opus 5.5, for about 380 calls
+  - **Service** an MLflow server on port 5050, experiment anonipy-evaluation/prompt-language-paper-models
+  - **Service** the server ijs-black with one free GPU of 96 GB, any but GPU 5, and the environment `.venv-vllm`; the judge and the analysis run in `.venv`
+
+```bash
+export MLFLOW_TRACKING_URI=http://localhost:5050
+export PYTHONPATH=.
+
+# F1 to F7 — download the weights and generate the 32 variants at seeds 0 to 2 on the server; its prediction step may stop on a dropped MLflow connection, and the next step predicts every set (commit 3391ce4)
+git bundle create /tmp/prompt-language-paper-models.bundle main
+scp /tmp/prompt-language-paper-models.bundle ijs-black:code/anonipy-runs/
+scp experiments/programmes/substitution-evaluation/prompt-language-paper-models/run_on_server.sh ijs-black:code/anonipy-runs/prompt-language-paper-models-run.sh
+ssh -R 5050:localhost:5050 ijs-black bash code/anonipy-runs/prompt-language-paper-models-run.sh download 3391ce4
+ssh -R 5050:localhost:5050 ijs-black bash code/anonipy-runs/prompt-language-paper-models-run.sh tracked 3391ce4
+
+# F3, F4, F5, F7 — predict every rebuilt set; the finished generations are skipped (commit e3e980e)
+ssh -R 5050:localhost:5050 ijs-black bash code/anonipy-runs/prompt-language-paper-models-run.sh tracked e3e980e
+# copy the generated sets and the predictions back
+rsync -a ijs-black:code/anonipy-evaluation/data/experiments/prompt-language-paper-models/ data/experiments/prompt-language-paper-models/
+
+# F1, F2, F5, F6 — rate the substitutes of seed 0 with Claude Opus; a rerun resumes after a stop (commit 80801e5)
+.venv/bin/python experiments/programmes/substitution-evaluation/prompt-language-effect/rate_substitute_fit.py --config experiments/programmes/substitution-evaluation/prompt-language-paper-models/configs/judge-substitute-fit.yaml --tier tracked
+
+# tables/ and figures/ for every finding (commit 95654ee)
+.venv/bin/python experiments/programmes/substitution-evaluation/prompt-language-paper-models/analysis.py
+```
