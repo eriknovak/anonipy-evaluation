@@ -339,7 +339,10 @@ def fit_lead(dataset: str, model: str, prompt: str) -> Estimate:
 def lead_rows() -> list:
     """D8: Gemma3-12B minus each other model on protected exact F1 and on fit, the smallest F1 leads first.
 
-    Gemma3-4B was not rated beside these models, so its fit columns stay empty.
+    F1 is read on the six non-English languages of Synthetic PII and averaged
+    over three seeds. Fit is read at seed 0 over all entities, so a near-copy
+    or an empty reply counts as 1. Gemma3-4B was not rated beside these
+    models, so its fit columns stay empty.
     """
     rows = []
     for prompt, prompt_name in PROMPTS.items():
@@ -350,7 +353,7 @@ def lead_rows() -> list:
             row = {
                 "model": name,
                 "prompt": prompt_name,
-                **detection_estimate(SHARED_MODEL, prompt).minus(detection_estimate(model, prompt)).columns("f1_lead"),
+                **detection_estimate(SHARED_MODEL, prompt).minus(detection_estimate(model, prompt)).columns("synthetic_pii_f1_lead"),
             }
             for dataset, column in (("synthetic-pii", "synthetic_pii_fit_lead"), ("ssj500k", "ssj500k_fit_lead")):
                 if model in MODELS:
@@ -358,7 +361,7 @@ def lead_rows() -> list:
                 else:
                     row.update(dict.fromkeys([column, f"{column}_low", f"{column}_high"]))
             block.append(row)
-        rows += sorted(block, key=lambda row: row["f1_lead"])
+        rows += sorted(block, key=lambda row: row["synthetic_pii_f1_lead"])
     return rows
 
 

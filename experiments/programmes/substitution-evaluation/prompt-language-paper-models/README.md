@@ -14,7 +14,7 @@ builds_on: [prompt-language-effect, paper-table-copy-charge]
 varies: []
 uses: []
 tests: []
-evidence: {}
+evidence: {F1: {kind: direct}, F2: {kind: direct}, F3: {kind: direct}}
 types: [ablation]
 concluded:
 ---
@@ -171,3 +171,79 @@ concluded:
   - Rate the 39 entities with another model — it fills the gap, but with another judge's scale.
 - **History**:
   - 2026-12-18 (after runs) first version, after the safety filter stopped the tracked rating twice
+
+### D8 — Compare Gemma3-12B with each model after the results
+
+- **Decision**: One table sets Gemma3-12B beside each other model, on protected exact F1 and on fit, under both prompts. It answers no clause and was added after the results were seen. Its intervals carry no correction for the number of comparisons, as everywhere in this record.
+- **Why**: The paper needs to know whether Gemma3-12B still leads when every model runs in one engine. Its substitutes were rated in both groups, so each fit difference is paired on the same entities.
+- **History**:
+  - 2026-12-31 (after runs) first version, analysis pass 2
+
+## Findings
+
+### F1 — Translating the prompt makes most models' substitutes fit worse on Synthetic PII · key
+
+- **Summary**: Against naming the language, the translated prompt lowers the mean fit rating of 12 of the 16 models and raises that of one.
+- **Key number**: -1.05 — the largest change in mean fit rating, for Mistral-7B, which falls from 3.59 to 2.54
+- **Runs**: 7f42229ad9d743a5b1186776f84cb0a5, 7e3c8cd3faf34449838e93306ee7bb90, 0f6092708c4142508aedf5ea77ec62b6
+- **Result**: ![Change in mean fit rating when the prompt is translated instead of naming the language in English, over all entities. Left: the six non-English languages of Synthetic PII; right: the Slovene sentences of SSJ500k. Left of zero, translating lowered the rating. Models are listed in the order of the paper's protected F1, best first. Strong marks have an interval clear of zero, faint ones include it. Intervals are 95% over resampled sentences at one generation seed. Copies and empty replies count as rating 1](figures/fit-by-model.svg)
+- **Reading**:
+  - **The change differs widely by model, and it is mostly a loss.** Only Llama3.2-3B gains, and less than half of its gain is left on the entities rated under both prompts. Qwen2.5-14B, Llama3.1-8B and Llama3.3-70B show no change clear of zero. No model gains on person names. French has the most models that gain, six; Slovene and Dutch have none ([all cuts](tables/fit-by-model.csv)).
+  - **[Q1] is answered: the Statement holds, since the amount varies by model and most are harmed.** This supports [prompt-language-effect:F2], where translating harmed one of four models. The three SmolLM2 models are named apart: about a quarter of their entities were rated under both prompts, so they can hardly show a change in fit.
+  - **A second generation could overturn the smallest changes.** Only seed 0 is rated. Over both datasets 27 of 32 intervals leave out zero, where chance alone would give about two. The translated prompt also differs in sentence form, so the loss is not shown to come from the language alone.
+- **Implication**: Naming the language in English stays the default for the paper's models. A translated prompt needs a test on the model that will use it.
+- **History**:
+  - 2026-12-31 first result, analysis passes 1 and 2
+
+### F2 — On real Slovene text translating helps two Llama models a little and harms most others · key
+
+- **Summary**: On SSJ500k the translated prompt lowers the fit of 12 of the 16 models and raises that of Llama3.3-70B and Llama3.1-8B.
+- **Key number**: +0.16 — the largest gain in mean fit rating, for Llama3.3-70B, from 3.15 to 3.32
+- **Runs**: 7f42229ad9d743a5b1186776f84cb0a5, 7e3c8cd3faf34449838e93306ee7bb90, 0f6092708c4142508aedf5ea77ec62b6
+- **Result**: [fit rating of each model under both prompts, for all entities and per entity type](tables/fit-by-model.csv)
+- **Reading**:
+  - **The gains sit in locations, and many losses come with copying.** Both models that gain do so on locations, and neither gains on person names. For Llama3.2-1B the share rated 1 by rule, as a copy or an empty reply, rises from 8% to 70%. For Dolphin3-8B it rises from 2% to 34%, and most of its loss disappears on entities rated under both prompts.
+  - **[Q2] is answered: no model gains on both datasets.** Llama3.2-3B, the one gain on Synthetic PII, loses here. Rated again beside these models, Gemma3-12B gains 0.30 to 0.32 points ([judge checks](tables/judge-checks-by-group.csv)), more than any of the 16. This supports [prompt-language-effect:F2].
+  - **More Slovene text could overturn the two gains.** The set holds 576 entities, and the interval of Llama3.1-8B starts just above zero. The translated prompt also translates the type words here, so the two causes are not separated.
+- **Implication**: The advice to translate for Slovene holds for Gemma3-12B, not for local models in general.
+- **History**:
+  - 2026-12-31 first result, analysis passes 1 and 2
+
+### F3 — The detection score keeps the same five models on top under both prompts · key
+
+- **Summary**: The orders of the 18 models under the two prompts correlate at 0.92, and 9 of 153 model pairs clearly swap.
+- **Key number**: 0.92 — the Spearman correlation of the two orders, with a 95% interval from 0.89 to 0.94
+- **Runs**: 22867f35a8214902b1b918bb8761217e, 5d4a9ccd58fb47c788dc9be0f3127692
+- **Result**: [protected exact F1, rank and clear swaps of each model under both prompts](tables/ranking-by-prompt.csv)
+- **Reading**:
+  - **Only the middle of the order moves.** Gemma3-4B, Gemma3-12B, Qwen2.5-14B, Llama3.3-70B and Llama3-8B hold the first five places under both prompts, with no clear swap among them. Every clear swap lies between places 6 and 14. Ten of the 16 models score lower when the prompt is translated, three higher.
+  - **[Q3] is answered: the order depends on the prompt only among mid-ranked models.** The score still misses changes in fit. Llama3-8B loses 0.33 fit points on Synthetic PII ([F1]) while its F1 does not clearly move, and Phi-4-14B loses fit and gains F1.
+  - **Another detector or test set could overturn the order.** It is read with the multilingual GLiNER on six languages of Synthetic PII. The two Gemma3 models come from the earlier runs. The values are those of the models as run here ([D1]), not those of the paper.
+- **Implication**: The paper can keep its top group whichever prompt is used, but should not rank the middle of its table by small gaps.
+- **History**:
+  - 2026-12-31 first result, analysis passes 1 and 2
+
+### F4 — Under a translated prompt some models answer in English and others copy the entity · supporting F1
+
+- **Summary**: Mistral-7B's English names rise from none to 50% of its person substitutes, while other models copy or near-copy more entities.
+- **Runs**: 22867f35a8214902b1b918bb8761217e, 5d4a9ccd58fb47c788dc9be0f3127692
+- **Result**: [copies, English names, Latin script in Greek text and failed replies of each model and prompt](tables/substitute-traits-by-variant.csv)
+- **Reading**:
+  - **Three patterns appear.** Mistral-7B and Mistral-OpenOrca-7B turn to English names and to Latin script in Greek text. OLMo 2 7B and the SmolLM2 models copy, near-copy or contain the source more often. Llama3.2-3B does so less often, which explains part of its gain.
+  - **[Q4] is answered: the traits explain the largest losses in fit ([F1]), not all of them.** The translated prompt never names the language, and the two Mistral models then often fall back on English. Llama3-8B also writes more Latin script in Greek text. The two smallest SmolLM2 models break the reply format far more often, by running to the reply limit.
+  - **A count of case and gender errors could explain the rest.** No trait counts them. The English-name share finds only exact matches with a model's own English names, so it is a lower bound.
+- **History**:
+  - 2026-12-31 first result, analysis passes 1 and 2
+
+### F5 — Rerun in one engine, Gemma3-12B shares the top with two models and Llama3.3-70B fits better · supporting F3
+
+- **Summary**: When the prompt names the language, Gemma3-12B is not separated from Qwen2.5-14B or Llama3.3-70B on protected exact F1.
+- **Runs**: 22867f35a8214902b1b918bb8761217e, 5d4a9ccd58fb47c788dc9be0f3127692, 7f42229ad9d743a5b1186776f84cb0a5, 7e3c8cd3faf34449838e93306ee7bb90, 0f6092708c4142508aedf5ea77ec62b6
+- **Result**: [Gemma3-12B minus each other model, on protected exact F1 and on fit, under both prompts](tables/gemma3-12b-lead-by-model.csv)
+- **Reading**:
+  - **No model scores clearly above Gemma3-12B on detection, but one fits better.** It leads 14 of 17 models on F1; the third it is level with is Gemma3-4B. On Synthetic PII it rates above 15 of 16 models on fit, and 0.10 below Llama3.3-70B. On SSJ500k it rates above 12, level with three and below Llama3.3-70B. Under the translated prompt its lead over the 15 others is clear on both datasets.
+  - **This qualifies [paper-table-copy-charge:F1], and the top five of the order ([F3]) hold near-ties.** There Gemma3-12B led all 16 non-Gemma models on the paper's own runs. Those covered seven languages, the paper's detector and other weights. Llama3.3-70B ran there in 2-bit weights and here in 8-bit ([D2]).
+  - **A second rated generation could overturn the closest leads.** The comparison was added after the results and is not corrected for its many intervals ([D8]). Fit is read at one seed. Gemma3-12B's substitutes come from the earlier experiment, and Gemma3-4B was not rated here.
+- **Implication**: The paper should limit "beats every non-Gemma model" to its own runs. Where it calls Gemma3-12B the best model, it should name Qwen2.5-14B as level on detection and the far larger Llama3.3-70B as ahead on fit.
+- **History**:
+  - 2026-12-31 first result, analysis pass 2, added after the results were seen
